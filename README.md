@@ -9,6 +9,9 @@ Repo: [DeepSeek-Visual-Architect-Plugin](https://github.com/flysandwichNOTFOUND/
 
 Needs Node.js 22+.
 
+On Windows, double-click `launcher.bat`. It installs packages on first run,
+starts the app and opens it in your browser.
+
 ```sh
 npm ci
 npm run dev        # local canvas

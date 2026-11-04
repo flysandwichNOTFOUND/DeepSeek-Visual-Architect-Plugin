@@ -133,3 +133,17 @@ body {
 .pcb-trace--preview {
   stroke: var(--trace-active);
 }
+
+/* Flow particles: show which way the workflow runs along each trace. */
+
+.pcb-particle {
+  fill: var(--trace-active);
+  filter: drop-shadow(0 0 3px var(--trace-active));
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcb-particles {
+    display: none;
+  }
+}

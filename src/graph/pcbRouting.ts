@@ -114,6 +114,11 @@ function orthogonalRoute(from: Pad, to: Pad, options: RouteOptions): XYPosition[
   return length(left) < length(right) ? left : right;
 }
 
+/** Total length of a trace, in canvas pixels. */
+export function traceLength(points: XYPosition[]): number {
+  return length(points);
+}
+
 function length(points: XYPosition[]): number {
   return points.reduce((sum, p, i) => (i === 0 ? 0 : sum + distance(points[i - 1]!, p)), 0);
 }
