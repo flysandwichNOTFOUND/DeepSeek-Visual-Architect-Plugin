@@ -1,0 +1,12 @@
+{
+  "nodes": [
+    { "id": "a", "label": "Start", "kind": "start" },
+    { "id": "a", "label": "Copy of start", "kind": "start" },
+    { "id": "b", "label": "Check", "kind": "process", "category": "database" },
+    { "id": "c", "label": "End", "kind": "end" }
+  ],
+  "edges": [
+    { "source": "a", "target": "missing" },
+    { "source": "c", "sourceHandle": "left", "target": "a" }
+  ]
+}

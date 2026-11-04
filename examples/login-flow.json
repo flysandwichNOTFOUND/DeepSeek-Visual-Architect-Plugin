@@ -1,0 +1,16 @@
+{
+  "nodes": [
+    { "id": "open", "label": "User opens app", "kind": "start", "category": "user" },
+    { "id": "session", "label": "Has session?", "kind": "decision", "category": "storage" },
+    { "id": "auth", "label": "Password OK?", "kind": "decision", "category": "external" },
+    { "id": "home", "label": "Show home", "kind": "end", "category": "component" },
+    { "id": "denied", "label": "Show error", "kind": "end", "category": "component" }
+  ],
+  "edges": [
+    { "source": "open", "target": "session" },
+    { "source": "session", "sourceHandle": "right", "target": "home" },
+    { "source": "session", "sourceHandle": "bottom", "target": "auth" },
+    { "source": "auth", "sourceHandle": "left", "target": "home" },
+    { "source": "auth", "sourceHandle": "right", "target": "denied" }
+  ]
+}

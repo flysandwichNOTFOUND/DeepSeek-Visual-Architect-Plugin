@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useEdgesState, useNodesState, type OnConnect, type XYPosition } from '@xyflow/react';
 import * as ops from './operations';
-import type { FlowEdge, FlowGraph, FlowNode } from './types';
+import type { FlowEdge, FlowGraph, FlowNode, FlowNodeData, NodeKind } from './types';
 
 /**
  * Owns the graph state. Returns `flow` (props for <ReactFlow>) and `actions`
@@ -10,31 +10,43 @@ import type { FlowEdge, FlowGraph, FlowNode } from './types';
 export function useFlowGraph(initial: FlowGraph) {
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(initial.edges);
+  // Bumped on every whole-graph load, so the canvas can re-fit its view.
+  const [loadCount, setLoadCount] = useState(0);
 
   const connect = useCallback(
     (source: string, target: string) => setEdges((current) => ops.connectNodes(current, source, target)),
     [setEdges],
   );
 
+  // Canvas connections keep the exact pins used (decision nodes have several outputs).
   const onConnect: OnConnect = useCallback(
-    ({ source, target }) => connect(source, target),
-    [connect],
+    ({ source, target, sourceHandle, targetHandle }) =>
+      setEdges((current) => ops.connectNodes(current, source, target, { sourceHandle, targetHandle })),
+    [setEdges],
   );
 
   const actions = useMemo(
     () => ({
       connect,
 
+      /** Replaces the whole graph, e.g. from an imported JSON file. */
+      loadGraph(graph: FlowGraph) {
+        setNodes(graph.nodes);
+        setEdges(graph.edges);
+        setLoadCount((count) => count + 1);
+      },
+
       /** Adds a node below the others and selects it. */
-      addNode(label: string) {
+      addNode(label: string, kind: NodeKind) {
         setNodes((current) => [
           ...current.map((node) => ({ ...node, selected: false })),
-          { ...ops.createNode(current, label), selected: true },
+          { ...ops.createNode(current, label, kind), selected: true },
         ]);
       },
 
-      renameNode(id: string, label: string) {
-        setNodes((current) => ops.renameNode(current, id, label));
+      /** Changes a node's name, kind or category. */
+      updateNode(id: string, data: FlowNodeData) {
+        setNodes((current) => ops.setNodeData(current, id, data));
       },
 
       moveNode(id: string, position: XYPosition) {
@@ -57,6 +69,7 @@ export function useFlowGraph(initial: FlowGraph) {
     nodes,
     edges,
     actions,
+    loadCount,
     flow: { nodes, edges, onNodesChange, onEdgesChange, onConnect },
   };
 }

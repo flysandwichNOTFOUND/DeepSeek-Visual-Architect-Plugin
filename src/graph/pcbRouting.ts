@@ -67,9 +67,22 @@ function orthogonalRoute(from: Pad, to: Pad, options: RouteOptions): XYPosition[
   const startStub = stubPoint(from);
   const endStub = stubPoint(to);
 
-  // Mixed pads (e.g. bottom → left): a single L-shaped bend.
+  // Mixed pads (e.g. bottom → left): one bend between the two stubs. Try both
+  // corners and keep the first that doesn't cut through any node, including
+  // the trace's own two nodes (that would mean doubling back over itself).
   if (!isVertical(to.side)) {
-    return [start, startStub, { x: startStub.x, y: endStub.y }, endStub, end];
+    const blockers = [...obstacles, ...ends];
+    const corners = [
+      { x: startStub.x, y: endStub.y },
+      { x: endStub.x, y: startStub.y },
+    ];
+    for (const corner of corners) {
+      const middle = [startStub, corner, endStub];
+      if (!middle.some((p, i) => i > 0 && blockers.some((r) => crosses(middle[i - 1]!, p, r)))) {
+        return [start, ...middle, end];
+      }
+    }
+    return [start, startStub, corners[0]!, endStub, end];
   }
 
   // Preferred route is a "Z": down, across, down. The horizontal run must sit

@@ -10,6 +10,13 @@
   --trace: light-dark(#b0652a, #d08a48);
   --trace-active: light-dark(#e07b1f, #ffb35c);
   --trace-width: 2.5px;
+  /* Nodes */
+  --node-bg: light-dark(#ffffff, #232326);
+  --node-text: light-dark(#18181b, #e4e4e7);
+  --node-border: light-dark(#a1a1aa, #52525b);
+  --kind-start: light-dark(#6b9a7a, #86b393);
+  --kind-end: light-dark(#a87878, #c29393);
+  --kind-decision: light-dark(#a8945c, #c4b07a);
 }
 
 * {
@@ -142,8 +149,134 @@ body {
   pointer-events: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pcb-particles {
-    display: none;
-  }
+/* Flowchart nodes (src/FlowNodeView.tsx) */
+
+.react-flow__node-default {
+  /* Drop React Flow's default box; our node draws its own. */
+  padding: 0;
+  border: none;
+  background: none;
+  width: auto;
+}
+
+.flow-node {
+  /* Size of each 45° corner cut, and border thickness. */
+  --corner: 3px;
+  --border: 1.5px;
+  --frame-color: var(--node-border);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 150px;
+  padding: 9px 16px 7px;
+  font-size: 13px;
+  color: var(--node-text);
+}
+
+/* Each corner is cut by two 45° turns. No rounded corners. */
+.flow-node__frame,
+.flow-node__fill {
+  position: absolute;
+  clip-path: polygon(
+    var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)
+  );
+}
+
+.flow-node__frame {
+  --c: var(--corner);
+  inset: 0;
+  background: var(--frame-color);
+}
+
+.flow-node__fill {
+  /* Slightly smaller cut keeps the border the same thickness on the diagonals. */
+  --c: calc(var(--corner) - var(--border) * 0.414);
+  inset: var(--border);
+  background: var(--node-bg);
+}
+
+.flow-node > :not(.flow-node__frame, .flow-node__fill, .react-flow__handle) {
+  position: relative;
+}
+
+.flow-node--start { --frame-color: var(--kind-start); }
+.flow-node--end { --frame-color: var(--kind-end); }
+.flow-node--decision { --frame-color: var(--kind-decision); }
+.flow-node.is-selected { --frame-color: var(--trace-active); }
+
+.flow-node--decision .flow-node__label::before {
+  content: '◆ ';
+  color: var(--kind-decision);
+}
+
+.flow-node__label {
+  font-weight: 500;
+  text-align: center;
+}
+
+/* Category tag: flat rectangle with one point on each side (six sides). */
+.category-tag {
+  padding: 0 10px;
+  font-size: 8.5px;
+  line-height: 13px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #1f2328;
+  background: var(--tag-color);
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
+}
+
+/* Low-saturation tag colours. */
+.category-tag--component { --tag-color: #9aaabd; }
+.category-tag--storage   { --tag-color: #a3b59c; }
+.category-tag--external  { --tag-color: #b8a3b5; }
+.category-tag--user      { --tag-color: #c4b394; }
+
+/* JSON import / export */
+
+.sidebar .file-button {
+  position: relative;
+  display: block;
+  padding: 6px 8px;
+  font-size: 14px;
+  text-align: center;
+  color: white;
+  background: var(--accent);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sidebar .file-button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sidebar .file-button:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sidebar .status-ok {
+  color: light-dark(#3f7a52, #86b393);
+}
+
+.sidebar .status-error {
+  padding: 8px;
+  font-size: 12px;
+  color: light-dark(#8a2c2c, #f0b4b4);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: 6px;
+}
+
+.sidebar .status-error ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
 }
