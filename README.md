@@ -1,46 +1,55 @@
 # dsh-live-flowchart
 
-A prototype for turning DSH conversations into an editable, live flowchart.
-The planned editor will combine React Flow, validated graph patches, and a
-DeepSeek conversation extractor.
+Turns DSH (DeepSeek) conversations into a live, editable flowchart.
+Built with React Flow, TypeScript and Vite.
 
-## Current status
+Repo: [DeepSeek-Visual-Architect-Plugin](https://github.com/flysandwichNOTFOUND/DeepSeek-Visual-Architect-Plugin)
 
-Task 1 establishes the Git repository and TypeScript project foundation.
-The application and DSH integration have not been implemented yet.
+## Run it
 
-Repository: [DeepSeek-Visual-Architect-Plugin](https://github.com/flysandwichNOTFOUND/DeepSeek-Visual-Architect-Plugin).
-The package name remains `dsh-live-flowchart`.
-
-## Getting started
-
-Prerequisites: Node.js 22 or newer, npm, and Git.
+Needs Node.js 22+.
 
 ```sh
 npm ci
+npm run dev        # local canvas
 npm run typecheck
+npm run build      # typecheck + bundle to dist/
 ```
 
-`src/index.ts` is a placeholder entry point. TypeScript checks source files
-without producing build output. A browser development server will be added with
-the React Flow sandbox.
+## Where things live
+
+```
+src/
+├── main.tsx              entry point (mounts <App/>), no logic
+├── App.tsx               layout: sidebar + <ReactFlow> canvas
+├── Sidebar.tsx           left panel: add, rename, move, connect, delete
+├── PcbEdge.tsx           draws edges as circuit-board traces
+├── styles.css
+└── graph/                ← node logic goes here
+    ├── types.ts          FlowNode, FlowEdge, FlowGraph types
+    ├── sampleGraph.ts    starter graph (3 connected nodes)
+    ├── operations.ts     pure edit functions (add, rename, move, connect, remove)
+    ├── pcbRouting.ts     PCB trace routing rules (45° bends, clearance, lanes)
+    └── useFlowGraph.ts   graph state + handlers (drag, connect, …)
+docs/
+└── dsh-architecture.md   DSH plugin research — needed from step 7 on
+```
+
+Rule of thumb: graph logic lives in `src/graph/` as plain functions and
+hooks; `App.tsx` only renders.
 
 ## Roadmap
 
-- [x] Initialize the local repository, README, TypeScript config, and .gitignore.
-- [x] Create the GitHub repository for `dsh-live-flowchart`.
-- [ ] Inspect DSH configuration, session events, and client extension points.
-- [ ] Build a React Flow sandbox with three connected, draggable nodes.
-- [ ] Support adding, deleting, renaming, moving, and connecting nodes.
-- [ ] Define graph and operation interfaces with Zod validation.
-- [ ] Implement addNode, updateNode, deleteNode, addEdge, and deleteEdge patches.
-- [ ] Render changes from a sample JSON patch.
-- [ ] Prototype a DeepSeek conversation-to-operations extractor.
-- [ ] Initialize a DSH plugin and observe a suitable session event.
-- [ ] Test persistence, invalid patches, and preservation of manual edits.
+- [x] 1. Project setup, GitHub repo
+- [x] 2. Inspect DSH config, session events, extension points → `docs/`
+- [x] 3. Canvas with three connected, draggable nodes
+- [x] 4. Add, delete, rename and connect nodes
+- [ ] 5. Graph + operation types with Zod validation
+- [ ] 6. Patches: `addNode`, `updateNode`, `deleteNode`, `addEdge`, `deleteEdge`; render from sample JSON
+- [ ] 7. DeepSeek conversation → operations extractor
+- [ ] 8. DSH plugin: listen to `session/event`, show the canvas in a sidebar tab
+- [ ] 9. Test persistence, invalid patches, preserving manual edits
 
-## Integration notes
+## Rules
 
-DSH's plugin API and event contracts must be verified during task 2 before
-implementing the integration. Keep API keys in an ignored `.env` file; never
-commit credentials or private conversation data.
+Keep API keys in `.env` (ignored). Never commit credentials or conversation data.

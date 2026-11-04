@@ -1,0 +1,135 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+  --panel-bg: light-dark(#f6f6f7, #18181b);
+  --border: light-dark(#d4d4d8, #3f3f46);
+  --muted: light-dark(#52525b, #a1a1aa);
+  --accent: #2563eb;
+  --danger: #dc2626;
+  /* PCB traces: copper, one consistent width. */
+  --trace: light-dark(#b0652a, #d08a48);
+  --trace-active: light-dark(#e07b1f, #ffb35c);
+  --trace-width: 2.5px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  height: 100dvh;
+}
+
+.canvas {
+  height: 100%;
+  min-width: 0;
+}
+
+/* Sidebar */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--panel-bg);
+  border-right: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.sidebar h1 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.sidebar h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.sidebar section,
+.sidebar form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sidebar .row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sidebar input,
+.sidebar select,
+.sidebar button {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.sidebar input,
+.sidebar select {
+  width: 100%;
+  min-width: 0;
+}
+
+.sidebar button {
+  cursor: pointer;
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.sidebar button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.sidebar button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.sidebar .hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* PCB traces (routing rules: src/graph/pcbRouting.ts) */
+
+.react-flow__edge-path.pcb-trace,
+.pcb-trace {
+  stroke: var(--trace);
+  stroke-width: var(--trace-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.react-flow__edge.selected .pcb-trace,
+.react-flow__edge:hover .pcb-trace,
+.pcb-trace--preview {
+  stroke: var(--trace-active);
+}
