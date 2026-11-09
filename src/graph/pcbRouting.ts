@@ -6,10 +6,14 @@ import { Position, type XYPosition } from '@xyflow/react';
  * 1. Traces run only horizontally or vertically. No curves.
  * 2. No 90° corners: every bend is chamfered at 45°.
  * 3. A trace leaves and enters a pad straight, through a short stub.
- * 4. Clearance: traces never cross other nodes. They detour around them.
+ * 4. Clearance: traces never cross nodes. They detour around them.
  * 5. Detouring traces get separate lanes so parallel traces don't overlap.
+ * 6. Traces avoid crossing the traces they are told to avoid (e.g. the return
+ *    edge of an A → B → A loop), so a round trip forms a loop, not a figure 8.
  *
- * Trace width and colour (rule 6: consistent width) live in styles.css.
+ * How: build a handful of candidate routes (L, Z and detours around every
+ * side), score each one, keep the cheapest. Trace width and colour live in
+ * styles.css.
  */
 export const PCB_RULES = {
   /** Straight run out of / into a pad before the first bend. */
@@ -22,6 +26,14 @@ export const PCB_RULES = {
   laneSpacing: 10,
 } as const;
 
+/** Scoring: anything illegal costs far more than any legal route. */
+const COST = {
+  doublesBack: 1e7,
+  crossesNode: 1e6,
+  crossesTrace: 1e4,
+  bend: 25,
+} as const;
+
 export type Rect = { x: number; y: number; width: number; height: number };
 
 export type Pad = { point: XYPosition; side: Position };
@@ -29,26 +41,41 @@ export type Pad = { point: XYPosition; side: Position };
 export type RouteOptions = {
   /** Nodes the trace must not cross (everything except its own two nodes). */
   obstacles?: Rect[];
-  /** The trace's own two nodes. A detour must clear these as well. */
+  /** The trace's own two nodes. Only the stubs may touch these. */
   ends?: Rect[];
   /** Lane number, so detouring traces sit side by side instead of overlapping. */
   lane?: number;
+  /** Already-routed traces this one should not cross. */
+  avoid?: XYPosition[][];
 };
 
-/** Returns the trace as a list of points, already chamfered at 45°. */
+/** Returns the best trace as a list of points, already chamfered at 45°. */
 export function routeTrace(from: Pad, to: Pad, options: RouteOptions = {}): XYPosition[] {
-  // The router works with pads facing up or down. Left/right pads are handled
-  // by swapping x and y, routing, and swapping back.
-  if (!isVertical(from.side)) {
-    const swapped: RouteOptions = {
-      obstacles: (options.obstacles ?? []).map(transposeRect),
-      ends: (options.ends ?? []).map(transposeRect),
-      lane: options.lane ?? 0,
-    };
-    return routeTrace(transposePad(from), transposePad(to), swapped).map(transpose);
-  }
+  const { obstacles = [], ends = [], avoid = [] } = options;
+  const start = from.point;
+  const end = to.point;
+  const startStub = stubPoint(from);
+  const endStub = stubPoint(to);
 
-  return chamfer(simplify(orthogonalRoute(from, to, options)));
+  let best: XYPosition[] = [];
+  let bestCost = Infinity;
+
+  for (const middle of candidateMiddles(startStub, endStub, options)) {
+    const raw = [start, startStub, ...middle, endStub, end];
+    const route = chamfer(simplify(raw));
+
+    let cost = traceLength(route) + (simplify(raw).length - 2) * COST.bend;
+    if (doublesBack(raw)) cost += COST.doublesBack;
+    cost += countHits(raw, obstacles) * COST.crossesNode;
+    cost += countHits([startStub, ...middle, endStub], ends) * COST.crossesNode;
+    cost += countTraceCrossings(route, avoid) * COST.crossesTrace;
+
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = route;
+    }
+  }
+  return best;
 }
 
 /** Builds an SVG path string from trace points. */
@@ -56,84 +83,53 @@ export function toSvgPath(points: XYPosition[]): string {
   return points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
 }
 
-// ---------------------------------------------------------------------------
-// Routing (pads facing up/down)
-// ---------------------------------------------------------------------------
-
-function orthogonalRoute(from: Pad, to: Pad, options: RouteOptions): XYPosition[] {
-  const { obstacles = [], ends = [], lane = 0 } = options;
-  const start = from.point;
-  const end = to.point;
-  const startStub = stubPoint(from);
-  const endStub = stubPoint(to);
-
-  // Mixed pads (e.g. bottom → left): one bend between the two stubs. Try both
-  // corners and keep the first that doesn't cut through any node, including
-  // the trace's own two nodes (that would mean doubling back over itself).
-  if (!isVertical(to.side)) {
-    const blockers = [...obstacles, ...ends];
-    const corners = [
-      { x: startStub.x, y: endStub.y },
-      { x: endStub.x, y: startStub.y },
-    ];
-    for (const corner of corners) {
-      const middle = [startStub, corner, endStub];
-      if (!middle.some((p, i) => i > 0 && blockers.some((r) => crosses(middle[i - 1]!, p, r)))) {
-        return [start, ...middle, end];
-      }
-    }
-    return [start, startStub, corners[0]!, endStub, end];
+/** The point a given fraction (0–1) of the way along a trace. */
+export function pointAlong(points: XYPosition[], fraction: number): XYPosition {
+  let remaining = traceLength(points) * fraction;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const step = distance(a, b);
+    if (remaining <= step) return moveToward(a, b, remaining);
+    remaining -= step;
   }
-
-  // Preferred route is a "Z": down, across, down. The horizontal run must sit
-  // past both stubs, so work out which heights are allowed.
-  const minY = Math.max(
-    from.side === Position.Bottom ? startStub.y : -Infinity,
-    to.side === Position.Bottom ? endStub.y : -Infinity,
-  );
-  const maxY = Math.min(
-    from.side === Position.Top ? startStub.y : Infinity,
-    to.side === Position.Top ? endStub.y : Infinity,
-  );
-
-  const isClear = (route: XYPosition[]) =>
-    !route.some((p, i) => i > 0 && obstacles.some((r) => crosses(route[i - 1]!, p, r)));
-
-  if (minY <= maxY) {
-    // Try the horizontal run halfway, then hugging either end. First clear one wins.
-    const heights = [(start.y + end.y) / 2, startStub.y, endStub.y].map((y) => clamp(y, minY, maxY));
-    for (const runY of heights) {
-      const zRoute = [start, { x: start.x, y: runY }, { x: end.x, y: runY }, end];
-      if (isClear(zRoute)) return zRoute;
-    }
-  }
-
-  // Otherwise detour around everything in the way, on whichever side is shorter.
-  const top = Math.min(startStub.y, endStub.y);
-  const bottom = Math.max(startStub.y, endStub.y);
-  const inTheWay = [...ends, ...obstacles].filter((r) => r.y < bottom && r.y + r.height > top);
-  const gap = PCB_RULES.clearance + lane * PCB_RULES.laneSpacing;
-  const detour = (laneX: number) => [
-    start,
-    startStub,
-    { x: laneX, y: startStub.y },
-    { x: laneX, y: endStub.y },
-    endStub,
-    end,
-  ];
-  const right = detour(Math.max(start.x, end.x, ...inTheWay.map((r) => r.x + r.width)) + gap);
-  const left = detour(Math.min(start.x, end.x, ...inTheWay.map((r) => r.x)) - gap);
-
-  return length(left) < length(right) ? left : right;
+  return points[points.length - 1] ?? { x: 0, y: 0 };
 }
 
 /** Total length of a trace, in canvas pixels. */
 export function traceLength(points: XYPosition[]): number {
-  return length(points);
+  return points.reduce((sum, p, i) => (i === 0 ? 0 : sum + distance(points[i - 1]!, p)), 0);
 }
 
-function length(points: XYPosition[]): number {
-  return points.reduce((sum, p, i) => (i === 0 ? 0 : sum + distance(points[i - 1]!, p)), 0);
+// ---------------------------------------------------------------------------
+// Candidate routes between the two stub points
+// ---------------------------------------------------------------------------
+
+/** Middle points of every candidate route from stub `s` to stub `e`. */
+function candidateMiddles(s: XYPosition, e: XYPosition, options: RouteOptions): XYPosition[][] {
+  const { obstacles = [], ends = [], lane = 0 } = options;
+  const gap = PCB_RULES.clearance + lane * PCB_RULES.laneSpacing;
+
+  // Detour lanes just outside the two end nodes, and outside every node.
+  const near = bounds(ends);
+  const far = bounds([...ends, ...obstacles]);
+  const laneXs = [near, far].flatMap((b) => (b ? [b.x - gap, b.x + b.width + gap] : []));
+  const laneYs = [near, far].flatMap((b) => (b ? [b.y - gap, b.y + b.height + gap] : []));
+
+  const middles: XYPosition[][] = [
+    ...(s.x === e.x || s.y === e.y ? [[]] : []), // straight, only when the stubs line up
+    [{ x: s.x, y: e.y }], // L: vertical first
+    [{ x: e.x, y: s.y }], // L: horizontal first
+  ];
+  // Z with a horizontal run (halfway, hugging either stub, or in a detour lane).
+  for (const y of [(s.y + e.y) / 2, s.y, e.y, ...laneYs]) {
+    middles.push([{ x: s.x, y }, { x: e.x, y }]);
+  }
+  // Z with a vertical run (halfway or in a detour lane).
+  for (const x of [(s.x + e.x) / 2, ...laneXs]) {
+    middles.push([{ x, y: s.y }, { x, y: e.y }]);
+  }
+  return middles;
 }
 
 function stubPoint({ point, side }: Pad): XYPosition {
@@ -150,8 +146,45 @@ function stubPoint({ point, side }: Pad): XYPosition {
   }
 }
 
+function bounds(rects: Rect[]): Rect | undefined {
+  if (rects.length === 0) return undefined;
+  const left = Math.min(...rects.map((r) => r.x));
+  const top = Math.min(...rects.map((r) => r.y));
+  const right = Math.max(...rects.map((r) => r.x + r.width));
+  const bottom = Math.max(...rects.map((r) => r.y + r.height));
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+// ---------------------------------------------------------------------------
+// Checks used for scoring
+// ---------------------------------------------------------------------------
+
+/** True if the route turns straight back on itself (an illegal U-turn). */
+function doublesBack(points: XYPosition[]): boolean {
+  const steps = points
+    .slice(1)
+    .map((p, i) => ({ x: p.x - points[i]!.x, y: p.y - points[i]!.y }))
+    .filter((d) => d.x !== 0 || d.y !== 0);
+  return steps.some((d, i) => {
+    const next = steps[i + 1];
+    if (!next) return false;
+    const opposite = d.x * next.x + d.y * next.y < 0;
+    const parallel = d.x * next.y - d.y * next.x === 0;
+    return opposite && parallel;
+  });
+}
+
+/** How many (segment, node) pairs overlap, counting the clearance gap. */
+function countHits(points: XYPosition[], rects: Rect[]): number {
+  let hits = 0;
+  for (let i = 1; i < points.length; i++) {
+    for (const rect of rects) if (crossesRect(points[i - 1]!, points[i]!, rect)) hits++;
+  }
+  return hits;
+}
+
 /** True if an axis-aligned segment passes through a node plus its clearance. */
-function crosses(a: XYPosition, b: XYPosition, rect: Rect): boolean {
+function crossesRect(a: XYPosition, b: XYPosition, rect: Rect): boolean {
   const c = PCB_RULES.clearance;
   const left = rect.x - c;
   const right = rect.x + rect.width + c;
@@ -160,9 +193,44 @@ function crosses(a: XYPosition, b: XYPosition, rect: Rect): boolean {
   const overlaps = (a1: number, a2: number, lo: number, hi: number) =>
     Math.max(Math.min(a1, a2), lo) < Math.min(Math.max(a1, a2), hi);
 
-  return a.x === b.x
-    ? a.x > left && a.x < right && overlaps(a.y, b.y, top, bottom)
-    : a.y > top && a.y < bottom && overlaps(a.x, b.x, left, right);
+  if (a.x === b.x) return a.x > left && a.x < right && overlaps(a.y, b.y, top, bottom);
+  if (a.y === b.y) return a.y > top && a.y < bottom && overlaps(a.x, b.x, left, right);
+  return false;
+}
+
+/** How many times `route` crosses or runs along any of the other traces. */
+function countTraceCrossings(route: XYPosition[], others: XYPosition[][]): number {
+  let count = 0;
+  for (const other of others) {
+    for (let i = 1; i < route.length; i++) {
+      for (let j = 1; j < other.length; j++) {
+        if (segmentsTouch(route[i - 1]!, route[i]!, other[j - 1]!, other[j]!)) count++;
+      }
+    }
+  }
+  return count;
+}
+
+/** True if two segments cross, or lie on top of each other for some length. */
+function segmentsTouch(a: XYPosition, b: XYPosition, c: XYPosition, d: XYPosition): boolean {
+  const cross = (o: XYPosition, p: XYPosition, q: XYPosition) =>
+    (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+  const d1 = cross(c, d, a);
+  const d2 = cross(c, d, b);
+  const d3 = cross(a, b, c);
+  const d4 = cross(a, b, d);
+
+  // A proper crossing: each segment's ends lie on opposite sides of the other.
+  if (d1 * d2 < 0 && d3 * d4 < 0) return true;
+
+  // Collinear: count it only if they overlap for more than a pixel.
+  if (d1 === 0 && d2 === 0) {
+    const horizontal = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+    const [a1, a2, c1, c2] = horizontal ? [a.x, b.x, c.x, d.x] : [a.y, b.y, c.y, d.y];
+    const overlap = Math.min(Math.max(a1, a2), Math.max(c1, c2)) - Math.max(Math.min(a1, a2), Math.min(c1, c2));
+    return overlap > 1;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -205,8 +273,6 @@ function chamfer(points: XYPosition[]): XYPosition[] {
 // Small geometry helpers
 // ---------------------------------------------------------------------------
 
-const isVertical = (side: Position) => side === Position.Top || side === Position.Bottom;
-const clamp = (value: number, lo: number, hi: number) => Math.min(Math.max(value, lo), hi);
 const samePoint = (a: XYPosition, b: XYPosition) => a.x === b.x && a.y === b.y;
 const distance = (a: XYPosition, b: XYPosition) => Math.hypot(b.x - a.x, b.y - a.y);
 
@@ -215,14 +281,3 @@ function moveToward(from: XYPosition, to: XYPosition, by: number): XYPosition {
   if (length === 0) return from;
   return { x: from.x + ((to.x - from.x) / length) * by, y: from.y + ((to.y - from.y) / length) * by };
 }
-
-const transpose = (p: XYPosition): XYPosition => ({ x: p.y, y: p.x });
-const transposeRect = (r: Rect): Rect => ({ x: r.y, y: r.x, width: r.height, height: r.width });
-
-const SWAPPED_SIDE: Record<Position, Position> = {
-  [Position.Top]: Position.Left,
-  [Position.Left]: Position.Top,
-  [Position.Bottom]: Position.Right,
-  [Position.Right]: Position.Bottom,
-};
-const transposePad = (pad: Pad): Pad => ({ point: transpose(pad.point), side: SWAPPED_SIDE[pad.side] });

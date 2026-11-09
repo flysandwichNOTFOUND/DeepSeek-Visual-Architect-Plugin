@@ -1,12 +1,56 @@
 {
+  "schemaVersion": 1,
+  "id": "broken",
+  "revision": 0,
   "nodes": [
-    { "id": "a", "label": "Start", "kind": "start" },
-    { "id": "a", "label": "Copy of start", "kind": "start" },
-    { "id": "b", "label": "Check", "kind": "process", "category": "database" },
-    { "id": "c", "label": "End", "kind": "end" }
+    {
+      "id": "a",
+      "type": "input",
+      "label": "Start",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "a",
+      "type": "process",
+      "label": "Copy of start",
+      "position": {
+        "x": 0,
+        "y": 150
+      }
+    },
+    {
+      "id": "b",
+      "type": "start",
+      "label": "",
+      "position": {
+        "x": "left",
+        "y": 300
+      }
+    },
+    {
+      "id": "c",
+      "type": "output",
+      "label": "End",
+      "position": {
+        "x": 0,
+        "y": 450
+      }
+    }
   ],
   "edges": [
-    { "source": "a", "target": "missing" },
-    { "source": "c", "sourceHandle": "left", "target": "a" }
+    {
+      "id": "e1",
+      "source": "a",
+      "target": "missing"
+    },
+    {
+      "id": "e2",
+      "source": "c",
+      "target": "a",
+      "color": "red"
+    }
   ]
 }

@@ -1,95 +1,64 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { parseGraphJson, toGraphJson } from './graph/graphJson';
+import { useEffect, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { NODE_TYPE_LABELS, type FlowEdge, type FlowNode } from './graph/flowAdapter';
 import {
-  CATEGORY_LABELS,
-  KIND_LABELS,
-  NODE_CATEGORIES,
-  NODE_KINDS,
-  type FlowEdge,
-  type FlowNode,
-  type FlowNodeData,
-  type NodeCategory,
-  type NodeKind,
-} from './graph/types';
-import type { useFlowGraph } from './graph/useFlowGraph';
+  formatIssues,
+  NODE_TYPES,
+  validateGraph,
+  type EdgePatch,
+  type GraphDocument,
+  type GraphEdge,
+  type GraphNode,
+  type NodePatch,
+  type NodeType,
+  type Origin,
+} from './graph/index';
+import type { Feedback, useGraphDocument } from './graph/useGraphDocument';
+
+type Actions = ReturnType<typeof useGraphDocument>['actions'];
 
 type Props = {
+  doc: GraphDocument;
   nodes: FlowNode[];
   edges: FlowEdge[];
-  actions: ReturnType<typeof useFlowGraph>['actions'];
+  feedback: Feedback;
+  actions: Actions;
 };
 
-/** Left panel for manual graph edits: add, rename, move, connect, delete. */
-export function Sidebar({ nodes, edges, actions }: Props) {
-  const selectedNodes = nodes.filter((node) => node.selected);
-  const selectedEdgeCount = edges.filter((edge) => edge.selected).length;
-  const selected = selectedNodes.length === 1 ? selectedNodes[0] : undefined;
+/** Left panel: edit the graph by hand, or load / apply JSON files. */
+export function Sidebar({ doc, nodes, edges, feedback, actions }: Props) {
+  const selectedNodes = nodes.filter((n) => n.selected);
+  const selectedEdges = edges.filter((e) => e.selected);
+  const node = selectedNodes.length === 1 && selectedEdges.length === 0 ? selectedNodes[0]!.data.node : undefined;
+  const edge = selectedEdges.length === 1 && selectedNodes.length === 0 ? selectedEdges[0]!.data?.edge : undefined;
 
   return (
     <aside className="sidebar" aria-label="Graph editor">
-      <h1>Graph editor</h1>
+      <header className="sidebar__header">
+        <h1>Graph editor</h1>
+        <span className="hint" title="Goes up by one for every committed change">
+          Revision {doc.revision}
+        </span>
+      </header>
+
+      <FeedbackBox feedback={feedback} onDismiss={actions.dismissFeedback} />
+
       <AddNodeForm onAdd={actions.addNode} />
 
       <section>
-        <h2>Selected node</h2>
-        {selected ? (
-          <>
-            <label>
-              Name
-              <input
-                value={selected.data.label}
-                onChange={(e) => actions.updateNode(selected.id, { ...selected.data, label: e.target.value })}
-              />
-            </label>
-            <div className="row">
-              <label>
-                Type
-                <KindSelect
-                  value={selected.data.kind}
-                  onChange={(kind) => actions.updateNode(selected.id, { ...selected.data, kind })}
-                />
-              </label>
-              <label>
-                Category
-                <select
-                  value={selected.data.category ?? ''}
-                  onChange={(e) =>
-                    actions.updateNode(selected.id, withCategory(selected.data, e.target.value as NodeCategory | ''))
-                  }
-                >
-                  <option value="">None</option>
-                  {NODE_CATEGORIES.map((category) => (
-                    <option key={category} value={category}>
-                      {CATEGORY_LABELS[category]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="row">
-              <PositionInput
-                axis="x"
-                value={selected.position.x}
-                onChange={(x) => actions.moveNode(selected.id, { ...selected.position, x })}
-              />
-              <PositionInput
-                axis="y"
-                value={selected.position.y}
-                onChange={(y) => actions.moveNode(selected.id, { ...selected.position, y })}
-              />
-            </div>
-          </>
-        ) : (
+        <h2>Selected</h2>
+        {node && <NodeEditor key={node.id} node={node} actions={actions} />}
+        {edge && <EdgeEditor key={edge.id} edge={edge} nodes={nodes} actions={actions} />}
+        {!node && !edge && (
           <p className="hint">
-            {selectedNodes.length > 1
-              ? `${selectedNodes.length} nodes selected.`
-              : 'Click a node to rename or move it. You can also drag nodes on the canvas.'}
+            {selectedNodes.length + selectedEdges.length > 1
+              ? `${selectedNodes.length} nodes and ${selectedEdges.length} edges selected.`
+              : 'Click a node or an edge to edit it. Drag nodes to move them.'}
           </p>
         )}
         <button
           type="button"
           className="danger"
-          disabled={selectedNodes.length === 0 && selectedEdgeCount === 0}
+          disabled={selectedNodes.length === 0 && selectedEdges.length === 0}
           onClick={actions.deleteSelected}
         >
           Delete selected
@@ -98,71 +67,117 @@ export function Sidebar({ nodes, edges, actions }: Props) {
 
       <ConnectForm nodes={nodes} onConnect={actions.connect} />
 
-      <JsonSection nodes={nodes} edges={edges} onLoad={actions.loadGraph} />
+      <JsonSection doc={doc} actions={actions} />
     </aside>
   );
 }
 
-/** Sets or clears (with '') a node's category. */
-function withCategory(data: FlowNodeData, category: NodeCategory | ''): FlowNodeData {
-  const { category: _old, ...rest } = data;
-  return category ? { ...rest, category } : rest;
-}
+// ---------------------------------------------------------------------------
+// Editors
+// ---------------------------------------------------------------------------
 
-function KindSelect(props: { value: NodeKind; onChange: (kind: NodeKind) => void }) {
+function NodeEditor({ node, actions }: { node: GraphNode; actions: Actions }) {
+  const update = (patch: NodePatch) => actions.updateNode(node.id, patch);
+
   return (
-    <select value={props.value} onChange={(e) => props.onChange(e.target.value as NodeKind)}>
-      {NODE_KINDS.map((kind) => (
-        <option key={kind} value={kind}>
-          {KIND_LABELS[kind]}
-        </option>
-      ))}
-    </select>
+    <>
+      <label>
+        Label
+        <CommitText value={node.label} onCommit={(label) => update({ label })} />
+      </label>
+      <label>
+        Type
+        <TypeSelect value={node.type} onChange={(type) => update({ type })} />
+      </label>
+      <label>
+        Description
+        <CommitText
+          multiline
+          value={node.description ?? ''}
+          placeholder="Shown when inspecting the node"
+          onCommit={(text) => update({ description: text.trim() ? text : null })}
+        />
+      </label>
+      <div className="row">
+        <PositionInput axis="x" value={node.position.x} onCommit={(x) => update({ position: { ...node.position, x } })} />
+        <PositionInput axis="y" value={node.position.y} onCommit={(y) => update({ position: { ...node.position, y } })} />
+      </div>
+      <LockToggle locked={node.locked} onChange={(locked) => update({ locked })} />
+      <Provenance origin={node.origin} messages={node.sourceMessageIds} id={node.id} />
+    </>
   );
 }
 
-function AddNodeForm({ onAdd }: { onAdd: (label: string, kind: NodeKind) => void }) {
+function EdgeEditor({ edge, nodes, actions }: { edge: GraphEdge; nodes: FlowNode[]; actions: Actions }) {
+  const name = (id: string) => nodes.find((n) => n.id === id)?.data.node.label ?? id;
+  const update = (patch: EdgePatch) => actions.updateEdge(edge.id, patch);
+
+  return (
+    <>
+      <p className="hint">
+        Edge: <strong>{name(edge.source)}</strong> → <strong>{name(edge.target)}</strong>
+      </p>
+      <label>
+        Label
+        <CommitText
+          value={edge.label ?? ''}
+          placeholder='e.g. "Yes" or "Failure"'
+          onCommit={(text) => update({ label: text.trim() ? text : null })}
+        />
+      </label>
+      <LockToggle locked={edge.locked} onChange={(locked) => update({ locked })} />
+      <Provenance origin={edge.origin} messages={edge.sourceMessageIds} id={edge.id} />
+    </>
+  );
+}
+
+function LockToggle({ locked, onChange }: { locked: boolean; onChange: (locked: boolean) => void }) {
+  return (
+    <label className="checkbox">
+      <input type="checkbox" checked={locked} onChange={(e) => onChange(e.target.checked)} />
+      Locked (AI can't change it)
+    </label>
+  );
+}
+
+function Provenance({ origin, messages, id }: { origin: Origin; messages: string[]; id: string }) {
+  return (
+    <p className="hint">
+      ID <code>{id}</code> · created by {origin === 'ai' ? 'AI' : 'you'}
+      {messages.length > 0 && <> · from messages {messages.join(', ')}</>}
+    </p>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Add / connect
+// ---------------------------------------------------------------------------
+
+function AddNodeForm({ onAdd }: { onAdd: (type: NodeType, label: string) => void }) {
   const [label, setLabel] = useState('');
-  const [kind, setKind] = useState<NodeKind>('decision');
+  const [type, setType] = useState<NodeType>('process');
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    onAdd(label.trim() || KIND_LABELS[kind], kind);
+    onAdd(type, label.trim() || NODE_TYPE_LABELS[type]);
     setLabel('');
   }
 
   return (
     <form onSubmit={submit}>
       <h2>Add node</h2>
-      <input placeholder="Node name" value={label} onChange={(e) => setLabel(e.target.value)} />
-      <KindSelect value={kind} onChange={setKind} />
+      <input placeholder="Label" value={label} onChange={(e) => setLabel(e.target.value)} />
+      <TypeSelect value={type} onChange={setType} />
       <button type="submit">Add node</button>
     </form>
-  );
-}
-
-function PositionInput(props: { axis: 'x' | 'y'; value: number; onChange: (value: number) => void }) {
-  return (
-    <label>
-      {props.axis.toUpperCase()}
-      <input
-        type="number"
-        step={10}
-        value={Math.round(props.value)}
-        onChange={(e) => {
-          const value = e.target.valueAsNumber;
-          if (Number.isFinite(value)) props.onChange(value);
-        }}
-      />
-    </label>
   );
 }
 
 function ConnectForm(props: { nodes: FlowNode[]; onConnect: (source: string, target: string) => void }) {
   const [source, setSource] = useState('');
   const [target, setTarget] = useState('');
-  const exists = (id: string) => props.nodes.some((node) => node.id === id);
-  const canConnect = exists(source) && exists(target) && source !== target;
+  const exists = (id: string) => props.nodes.some((n) => n.id === id);
+  const canConnect = exists(source) && exists(target);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -182,86 +197,178 @@ function ConnectForm(props: { nodes: FlowNode[]; onConnect: (source: string, tar
   );
 }
 
-function NodeSelect(props: {
-  label: string;
-  nodes: FlowNode[];
-  value: string;
-  onChange: (id: string) => void;
-}) {
-  return (
-    <label>
-      {props.label}
-      <select value={props.value} onChange={(e) => props.onChange(e.target.value)}>
-        <option value="">Choose a node…</option>
-        {props.nodes.map((node) => (
-          <option key={node.id} value={node.id}>
-            {node.data.label || '(unnamed)'}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
+// ---------------------------------------------------------------------------
+// JSON files
+// ---------------------------------------------------------------------------
 
-type ImportStatus = { kind: 'idle' } | { kind: 'ok'; message: string } | { kind: 'error'; errors: string[] };
-
-/** Load a flowchart from a JSON file (validated with Zod), or save the current one. */
-function JsonSection(props: {
-  nodes: FlowNode[];
-  edges: FlowEdge[];
-  onLoad: ReturnType<typeof useFlowGraph>['actions']['loadGraph'];
-}) {
-  const [status, setStatus] = useState<ImportStatus>({ kind: 'idle' });
-
-  async function importFile(event: ChangeEvent<HTMLInputElement>) {
+function JsonSection({ doc, actions }: { doc: GraphDocument; actions: Actions }) {
+  async function readJson(event: ChangeEvent<HTMLInputElement>): Promise<{ name: string; data: unknown } | undefined> {
     const file = event.target.files?.[0];
     event.target.value = ''; // allow picking the same file again
-    if (!file) return;
-
-    const result = parseGraphJson(await file.text());
-    if (!result.ok) {
-      setStatus({ kind: 'error', errors: result.errors });
-      return;
+    if (!file) return undefined;
+    try {
+      return { name: file.name, data: JSON.parse(await file.text()) as unknown };
+    } catch (error) {
+      actions.showError(`${file.name} was not loaded`, [{ path: [], message: `Not valid JSON: ${(error as Error).message}` }]);
+      return undefined;
     }
-    props.onLoad(result.graph);
-    setStatus({
-      kind: 'ok',
-      message: `Loaded ${file.name}: ${result.graph.nodes.length} nodes, ${result.graph.edges.length} edges.`,
-    });
   }
 
-  function exportFile() {
-    const json = toGraphJson({ nodes: props.nodes, edges: props.edges });
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  async function importDocument(event: ChangeEvent<HTMLInputElement>) {
+    const file = await readJson(event);
+    if (!file) return;
+    const result = validateGraph(file.data);
+    if (!result.ok) {
+      actions.showError(`${file.name} was not loaded`, result.issues);
+      return;
+    }
+    const { nodes, edges, revision } = result.value;
+    actions.loadDocument(result.value, `Loaded ${file.name}: ${nodes.length} nodes, ${edges.length} edges, revision ${revision}.`);
+  }
+
+  async function applyBatchFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = await readJson(event);
+    if (file) actions.applyAiBatch(file.data, file.name);
+  }
+
+  function exportDocument() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'flowchart.json';
+    link.download = `${doc.id}.json`;
     link.click();
     URL.revokeObjectURL(url);
   }
 
   return (
     <section>
-      <h2>JSON file</h2>
-      <label className="file-button">
-        Import JSON…
-        <input type="file" accept=".json,application/json" onChange={importFile} />
-      </label>
-      <button type="button" onClick={exportFile}>
-        Export JSON
+      <h2>JSON files</h2>
+      <FileButton label="Import document…" onChange={importDocument} />
+      <button type="button" onClick={exportDocument}>
+        Export document
       </button>
-      {status.kind === 'ok' && <p className="hint status-ok">{status.message}</p>}
-      {status.kind === 'error' && (
-        <div className="status-error" role="alert">
-          <strong>File not loaded. Fix these and try again:</strong>
-          <ul>
-            {status.errors.map((error) => (
-              <li key={error}>{error}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <p className="hint">Importing replaces the current chart. Nodes without a position are laid out automatically.</p>
+      <FileButton label="Apply AI batch…" onChange={applyBatchFile} />
+      <p className="hint">
+        A document replaces the whole graph. An AI batch is a list of operations applied as one change: it must be based
+        on the current revision and can't touch locked elements.
+      </p>
     </section>
+  );
+}
+
+function FileButton({ label, onChange }: { label: string; onChange: (event: ChangeEvent<HTMLInputElement>) => void }) {
+  return (
+    <label className="file-button">
+      {label}
+      <input type="file" accept=".json,application/json" onChange={onChange} />
+    </label>
+  );
+}
+
+function FeedbackBox({ feedback, onDismiss }: { feedback: Feedback; onDismiss: () => void }) {
+  if (feedback.kind === 'none') return null;
+  if (feedback.kind === 'ok') return <p className="hint status-ok">{feedback.message}</p>;
+  return (
+    <div className="status-error" role="alert">
+      <strong>{feedback.title}:</strong>
+      <ul>
+        {formatIssues(feedback.issues).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <button type="button" className="link-button" onClick={onDismiss}>
+        Dismiss
+      </button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Small inputs
+// ---------------------------------------------------------------------------
+
+/**
+ * A text field that commits on Enter (Ctrl+Enter in a multi-line box) or when
+ * it loses focus, not on every keystroke, so one edit is one revision.
+ * Escape cancels.
+ */
+function CommitText(props: { value: string; onCommit: (value: string) => void; multiline?: boolean; placeholder?: string }) {
+  const [draft, setDraft] = useState(props.value);
+  useEffect(() => setDraft(props.value), [props.value]);
+
+  const commit = () => {
+    if (draft !== props.value) props.onCommit(draft);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (event.key === 'Escape') setDraft(props.value);
+    if (event.key === 'Enter' && (!props.multiline || event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      commit();
+    }
+  };
+  const shared = {
+    value: draft,
+    placeholder: props.placeholder,
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setDraft(e.target.value),
+    onBlur: commit,
+    onKeyDown,
+  };
+  return props.multiline ? <textarea rows={3} {...shared} /> : <input {...shared} />;
+}
+
+function PositionInput(props: { axis: 'x' | 'y'; value: number; onCommit: (value: number) => void }) {
+  const shown = String(Math.round(props.value));
+  const [draft, setDraft] = useState(shown);
+  useEffect(() => setDraft(shown), [shown]);
+
+  const commit = () => {
+    const value = Number(draft);
+    if (draft.trim() !== '' && Number.isFinite(value)) {
+      if (value !== props.value) props.onCommit(value);
+    } else {
+      setDraft(shown);
+    }
+  };
+
+  return (
+    <label>
+      {props.axis.toUpperCase()}
+      <input
+        type="number"
+        step={10}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
+    </label>
+  );
+}
+
+function TypeSelect(props: { value: NodeType; onChange: (type: NodeType) => void }) {
+  return (
+    <select value={props.value} onChange={(e) => props.onChange(e.target.value as NodeType)}>
+      {NODE_TYPES.map((type) => (
+        <option key={type} value={type}>
+          {NODE_TYPE_LABELS[type]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function NodeSelect(props: { label: string; nodes: FlowNode[]; value: string; onChange: (id: string) => void }) {
+  return (
+    <label>
+      {props.label}
+      <select value={props.value} onChange={(e) => props.onChange(e.target.value)}>
+        <option value="">Choose a node…</option>
+        {props.nodes.map((n) => (
+          <option key={n.id} value={n.id}>
+            {n.data.node.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

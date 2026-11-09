@@ -1,16 +1,87 @@
 {
+  "schemaVersion": 1,
+  "id": "login-flow",
+  "revision": 0,
   "nodes": [
-    { "id": "open", "label": "User opens app", "kind": "start", "category": "user" },
-    { "id": "session", "label": "Has session?", "kind": "decision", "category": "storage" },
-    { "id": "auth", "label": "Password OK?", "kind": "decision", "category": "external" },
-    { "id": "home", "label": "Show home", "kind": "end", "category": "component" },
-    { "id": "denied", "label": "Show error", "kind": "end", "category": "component" }
+    {
+      "id": "open",
+      "type": "input",
+      "label": "User opens app",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "session",
+      "type": "decision",
+      "label": "Has session?",
+      "position": {
+        "x": 0,
+        "y": 150
+      }
+    },
+    {
+      "id": "auth",
+      "type": "decision",
+      "label": "Password OK?",
+      "position": {
+        "x": 0,
+        "y": 300
+      }
+    },
+    {
+      "id": "home",
+      "type": "output",
+      "label": "Show home",
+      "position": {
+        "x": 220,
+        "y": 450
+      }
+    },
+    {
+      "id": "denied",
+      "type": "output",
+      "label": "Show error",
+      "position": {
+        "x": -220,
+        "y": 450
+      }
+    }
   ],
   "edges": [
-    { "source": "open", "target": "session" },
-    { "source": "session", "sourceHandle": "right", "target": "home" },
-    { "source": "session", "sourceHandle": "bottom", "target": "auth" },
-    { "source": "auth", "sourceHandle": "left", "target": "home" },
-    { "source": "auth", "sourceHandle": "right", "target": "denied" }
+    {
+      "id": "e1",
+      "source": "open",
+      "target": "session"
+    },
+    {
+      "id": "e2",
+      "source": "session",
+      "target": "home",
+      "sourceHandle": "right",
+      "label": "Yes"
+    },
+    {
+      "id": "e3",
+      "source": "session",
+      "target": "auth",
+      "sourceHandle": "bottom",
+      "label": "No"
+    },
+    {
+      "id": "e4",
+      "source": "auth",
+      "target": "home",
+      "sourceHandle": "right",
+      "label": "Yes"
+    },
+    {
+      "id": "e5",
+      "source": "auth",
+      "target": "denied",
+      "sourceHandle": "left",
+      "label": "No"
+    }
   ]
 }

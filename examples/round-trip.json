@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "round-trip",
+  "revision": 0,
+  "nodes": [
+    {
+      "id": "stock",
+      "type": "decision",
+      "label": "In stock?",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "restock",
+      "type": "process",
+      "label": "Restock",
+      "position": {
+        "x": 480,
+        "y": 180
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "there",
+      "source": "stock",
+      "target": "restock",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "label": "No"
+    },
+    {
+      "id": "back",
+      "source": "restock",
+      "target": "stock",
+      "sourceHandle": "bottom",
+      "targetHandle": "right",
+      "label": "Retry"
+    }
+  ]
+}

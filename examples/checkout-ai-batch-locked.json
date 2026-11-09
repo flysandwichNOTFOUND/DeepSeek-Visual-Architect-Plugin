@@ -1,0 +1,13 @@
+{
+  "id": "ai-batch-2",
+  "baseRevision": 0,
+  "operations": [
+    {
+      "type": "update_node",
+      "id": "review",
+      "patch": {
+        "label": "Auto-approve"
+      }
+    }
+  ]
+}

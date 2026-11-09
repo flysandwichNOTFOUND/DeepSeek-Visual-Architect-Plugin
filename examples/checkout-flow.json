@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "id": "checkout-flow",
+  "revision": 0,
+  "nodes": [
+    {
+      "id": "cart",
+      "type": "input",
+      "label": "Customer checks out",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "stock",
+      "type": "decision",
+      "label": "In stock?",
+      "position": {
+        "x": 0,
+        "y": 150
+      }
+    },
+    {
+      "id": "backorder",
+      "type": "output",
+      "label": "Back-ordered",
+      "position": {
+        "x": -220,
+        "y": 300
+      }
+    },
+    {
+      "id": "pay",
+      "type": "decision",
+      "label": "Payment approved?",
+      "position": {
+        "x": 0,
+        "y": 300
+      }
+    },
+    {
+      "id": "declined",
+      "type": "output",
+      "label": "Payment declined",
+      "position": {
+        "x": 220,
+        "y": 450
+      }
+    },
+    {
+      "id": "fraud",
+      "type": "decision",
+      "label": "Fraud check passed?",
+      "position": {
+        "x": 0,
+        "y": 450
+      }
+    },
+    {
+      "id": "ship",
+      "type": "output",
+      "label": "Order shipped",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "review",
+      "type": "output",
+      "label": "Manual review",
+      "position": {
+        "x": 220,
+        "y": 600
+      },
+      "description": "A person checks flagged orders within 24 hours.",
+      "locked": true
+    }
+  ],
+  "edges": [
+    {
+      "id": "to-stock",
+      "source": "cart",
+      "target": "stock"
+    },
+    {
+      "id": "no-stock",
+      "source": "stock",
+      "target": "backorder",
+      "sourceHandle": "left",
+      "label": "No"
+    },
+    {
+      "id": "to-pay",
+      "source": "stock",
+      "target": "pay",
+      "sourceHandle": "bottom",
+      "label": "Yes"
+    },
+    {
+      "id": "declined",
+      "source": "pay",
+      "target": "declined",
+      "sourceHandle": "right",
+      "label": "No"
+    },
+    {
+      "id": "to-fraud",
+      "source": "pay",
+      "target": "fraud",
+      "sourceHandle": "bottom",
+      "targetHandle": "top",
+      "label": "Yes"
+    },
+    {
+      "id": "ok",
+      "source": "fraud",
+      "target": "ship",
+      "sourceHandle": "bottom",
+      "label": "Pass"
+    },
+    {
+      "id": "flagged",
+      "source": "fraud",
+      "target": "review",
+      "sourceHandle": "right",
+      "label": "Flagged"
+    }
+  ]
+}

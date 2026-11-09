@@ -1,21 +1,25 @@
 import { Background, ConnectionMode, Controls, ReactFlow } from '@xyflow/react';
-import { sampleGraph } from './graph/sampleGraph';
-import { useFlowGraph } from './graph/useFlowGraph';
 import { FlowNodeView } from './FlowNodeView';
+import { sampleGraph } from './graph/sampleGraph';
+import { useGraphDocument } from './graph/useGraphDocument';
 import { PcbConnectionLine, PcbEdge } from './PcbEdge';
 import { Sidebar } from './Sidebar';
 
 /** Every edge without an explicit type is drawn as a PCB trace. */
 const edgeTypes = { default: PcbEdge };
-/** Every node without an explicit type uses our start / end / decision node. */
+/** Every node without an explicit type uses our graph node view. */
 const nodeTypes = { default: FlowNodeView };
+/** A node's position is its top-centre, so nodes of different widths line up. */
+const NODE_ORIGIN: [number, number] = [0.5, 0];
+/** Keys that delete the selected nodes and edges. */
+const DELETE_KEYS = ['Delete', 'Backspace'];
 
 export function App() {
-  const { nodes, edges, actions, flow, loadCount } = useFlowGraph(sampleGraph);
+  const { doc, nodes, edges, feedback, actions, flow, loadCount } = useGraphDocument(sampleGraph);
 
   return (
     <div className="app">
-      <Sidebar nodes={nodes} edges={edges} actions={actions} />
+      <Sidebar doc={doc} nodes={nodes} edges={edges} feedback={feedback} actions={actions} />
       <main className="canvas" aria-label="Flowchart sandbox">
         <ReactFlow
           // A new key after each import re-mounts the canvas so fitView frames the new chart.
@@ -23,6 +27,7 @@ export function App() {
           {...flow}
           colorMode="system"
           fitView
+          nodeOrigin={NODE_ORIGIN}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           connectionLineComponent={PcbConnectionLine}
@@ -32,6 +37,8 @@ export function App() {
           connectOnClick
           // Snap to a dot when the line ends within this many pixels of it.
           connectionRadius={40}
+          // React Flow only listens for Backspace by default.
+          deleteKeyCode={DELETE_KEYS}
         >
           <Background />
           <Controls />

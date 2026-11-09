@@ -1,0 +1,39 @@
+{
+  "id": "ai-batch-1",
+  "baseRevision": 0,
+  "operations": [
+    {
+      "type": "add_node",
+      "node": {
+        "id": "fraud-note",
+        "type": "note",
+        "label": "Scores come from the fraud API",
+        "position": {
+          "x": -220,
+          "y": 450
+        },
+        "origin": "ai",
+        "sourceMessageIds": [
+          "msg-14"
+        ]
+      }
+    },
+    {
+      "type": "update_node",
+      "id": "fraud",
+      "patch": {
+        "description": "Orders scoring above 80 are flagged.",
+        "sourceMessageIds": [
+          "msg-14"
+        ]
+      }
+    },
+    {
+      "type": "update_edge",
+      "id": "flagged",
+      "patch": {
+        "label": "Score > 80"
+      }
+    }
+  ]
+}

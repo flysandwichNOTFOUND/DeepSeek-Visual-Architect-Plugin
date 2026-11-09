@@ -203,9 +203,11 @@ body {
   position: relative;
 }
 
-.flow-node--start { --frame-color: var(--kind-start); }
-.flow-node--end { --frame-color: var(--kind-end); }
+/* Frame colour per node type. */
+.flow-node--input    { --frame-color: var(--kind-start); }
+.flow-node--output   { --frame-color: var(--kind-end); }
 .flow-node--decision { --frame-color: var(--kind-decision); }
+.flow-node--note     { --frame-color: var(--node-border); color: var(--muted); }
 .flow-node.is-selected { --frame-color: var(--trace-active); }
 
 .flow-node--decision .flow-node__label::before {
@@ -213,13 +215,45 @@ body {
   color: var(--kind-decision);
 }
 
+.flow-node--note .flow-node__label {
+  font-style: italic;
+  font-weight: 400;
+}
+
 .flow-node__label {
   font-weight: 500;
   text-align: center;
 }
 
-/* Category tag: flat rectangle with one point on each side (six sides). */
-.category-tag {
+/* AI / lock badges in the top-right corner. */
+.flow-node__badges {
+  position: absolute !important;
+  top: 4px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+}
+
+.badge--ai {
+  padding: 0 3px;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 11px;
+  letter-spacing: 0.04em;
+  color: var(--node-bg);
+  background: var(--muted);
+  border-radius: 2px;
+}
+
+/* Keep the label clear of the badges (both sides, so it stays centred). */
+.flow-node:has(.flow-node__badges) .flow-node__label {
+  padding: 0 20px;
+}
+
+/* Type tag: flat rectangle with one point on each side (six sides). */
+.type-tag {
   padding: 0 10px;
   font-size: 8.5px;
   line-height: 13px;
@@ -232,10 +266,25 @@ body {
 }
 
 /* Low-saturation tag colours. */
-.category-tag--component { --tag-color: #9aaabd; }
-.category-tag--storage   { --tag-color: #a3b59c; }
-.category-tag--external  { --tag-color: #b8a3b5; }
-.category-tag--user      { --tag-color: #c4b394; }
+.type-tag--process  { --tag-color: #9aaabd; }
+.type-tag--decision { --tag-color: #c4b394; }
+.type-tag--input    { --tag-color: #a3b59c; }
+.type-tag--output   { --tag-color: #c2a3a3; }
+.type-tag--note     { --tag-color: #b8a3b5; }
+
+/* Edge labels ("Yes", "Failure") centred on a trace. */
+.pcb-edge-label {
+  position: absolute;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  color: var(--node-text);
+  background: var(--node-bg);
+  border: 1px solid var(--trace);
+  border-radius: 3px;
+  pointer-events: all;
+}
 
 /* JSON import / export */
 
@@ -279,4 +328,48 @@ body {
 .sidebar .status-error ul {
   margin: 4px 0 0;
   padding-left: 16px;
+}
+
+/* Sidebar extras */
+
+.sidebar__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.sidebar textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.sidebar label.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: inherit;
+}
+
+.sidebar label.checkbox input {
+  width: auto;
+}
+
+.sidebar code {
+  font-size: 11px;
+}
+
+.sidebar button.link-button {
+  padding: 0;
+  margin-top: 4px;
+  font-size: 12px;
+  color: inherit;
+  text-decoration: underline;
+  background: none;
+  border: none;
 }
