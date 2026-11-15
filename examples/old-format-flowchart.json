@@ -1,0 +1,152 @@
+{
+  "nodes": [
+    {
+      "id": "cart",
+      "label": "Customer checks out",
+      "kind": "start",
+      "category": "user",
+      "position": {
+        "x": 497,
+        "y": -4
+      }
+    },
+    {
+      "id": "stock",
+      "label": "In stock?",
+      "kind": "decision",
+      "category": "storage",
+      "position": {
+        "x": 0,
+        "y": 150
+      }
+    },
+    {
+      "id": "pay",
+      "label": "Payment approved?",
+      "kind": "decision",
+      "category": "external",
+      "position": {
+        "x": -155,
+        "y": 315
+      }
+    },
+    {
+      "id": "fraud",
+      "label": "Fraud check passed?",
+      "kind": "decision",
+      "category": "component",
+      "position": {
+        "x": -197,
+        "y": 498
+      }
+    },
+    {
+      "id": "ship",
+      "label": "Order shipped",
+      "kind": "end",
+      "category": "component",
+      "position": {
+        "x": -414,
+        "y": 648
+      }
+    },
+    {
+      "id": "backorder",
+      "label": "Back-ordered",
+      "kind": "end",
+      "category": "storage",
+      "position": {
+        "x": -452,
+        "y": 394
+      }
+    },
+    {
+      "id": "declined",
+      "label": "Payment declined",
+      "kind": "end",
+      "category": "user",
+      "position": {
+        "x": -32,
+        "y": 420
+      }
+    },
+    {
+      "id": "review",
+      "label": "Manual review",
+      "kind": "end",
+      "category": "user",
+      "position": {
+        "x": 220,
+        "y": 600
+      }
+    },
+    {
+      "id": "15be167f-4078-4d16-9b3a-c092464170ca",
+      "label": "67",
+      "kind": "decision",
+      "category": "storage",
+      "position": {
+        "x": 308,
+        "y": 264
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "to-stock",
+      "source": "cart",
+      "target": "stock"
+    },
+    {
+      "id": "no-stock",
+      "source": "stock",
+      "target": "backorder",
+      "sourceHandle": "left"
+    },
+    {
+      "id": "to-pay",
+      "source": "stock",
+      "target": "pay",
+      "sourceHandle": "bottom"
+    },
+    {
+      "id": "declined",
+      "source": "pay",
+      "target": "declined",
+      "sourceHandle": "right"
+    },
+    {
+      "id": "to-fraud",
+      "source": "pay",
+      "target": "fraud",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "ok",
+      "source": "fraud",
+      "target": "ship",
+      "sourceHandle": "bottom"
+    },
+    {
+      "id": "flagged",
+      "source": "fraud",
+      "target": "review",
+      "sourceHandle": "right"
+    },
+    {
+      "id": "xy-edge__stockbottom-15be167f-4078-4d16-9b3a-c092464170catop",
+      "source": "stock",
+      "target": "15be167f-4078-4d16-9b3a-c092464170ca",
+      "sourceHandle": "bottom",
+      "targetHandle": "top"
+    },
+    {
+      "id": "xy-edge__15be167f-4078-4d16-9b3a-c092464170cabottom-stockright",
+      "source": "15be167f-4078-4d16-9b3a-c092464170ca",
+      "target": "stock",
+      "sourceHandle": "bottom",
+      "targetHandle": "right"
+    }
+  ]
+}

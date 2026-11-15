@@ -12,3 +12,7 @@ Thumbs.db
 .idea/
 .vscode/
 .dsh-config.local.yaml
+
+# AI output written at runtime by the Python backend / tools/mock_ai.py
+public/ai-output/*.json
+public/ai-output/*.tmp

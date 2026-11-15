@@ -1,4 +1,5 @@
 import { Background, ConnectionMode, Controls, ReactFlow } from '@xyflow/react';
+import { useAiInbox } from './ai/useAiInbox';
 import { FlowNodeView } from './FlowNodeView';
 import { sampleGraph } from './graph/sampleGraph';
 import { useGraphDocument } from './graph/useGraphDocument';
@@ -16,10 +17,11 @@ const DELETE_KEYS = ['Delete', 'Backspace'];
 
 export function App() {
   const { doc, nodes, edges, feedback, actions, flow, loadCount } = useGraphDocument(sampleGraph);
+  const inbox = useAiInbox(doc, actions);
 
   return (
     <div className="app">
-      <Sidebar doc={doc} nodes={nodes} edges={edges} feedback={feedback} actions={actions} />
+      <Sidebar doc={doc} nodes={nodes} edges={edges} feedback={feedback} actions={actions} inbox={inbox} />
       <main className="canvas" aria-label="Flowchart sandbox">
         <ReactFlow
           // A new key after each import re-mounts the canvas so fitView frames the new chart.
@@ -27,6 +29,8 @@ export function App() {
           {...flow}
           colorMode="system"
           fitView
+          // Allow zooming far enough out to see large charts whole.
+          minZoom={0.1}
           nodeOrigin={NODE_ORIGIN}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
@@ -40,7 +44,7 @@ export function App() {
           // React Flow only listens for Backspace by default.
           deleteKeyCode={DELETE_KEYS}
         >
-          <Background />
+          <Background bgColor="var(--canvas)" color="var(--grid-dot)" />
           <Controls />
         </ReactFlow>
       </main>

@@ -5,6 +5,7 @@ import checkoutFlow from '../../examples/checkout-flow.json';
 import invalidFlow from '../../examples/invalid-flow.json';
 import loginFlow from '../../examples/login-flow.json';
 import roundTrip from '../../examples/round-trip.json';
+import wildfirePlan from '../../examples/wildfire-plan.json';
 import { applyBatch, formatIssues, validateGraph, type GraphDocument } from './index';
 
 /** Keeps the files in examples/ in step with the schemas. */
@@ -19,6 +20,7 @@ describe('example files', () => {
     ['checkout-flow.json', checkoutFlow],
     ['login-flow.json', loginFlow],
     ['round-trip.json', roundTrip],
+    ['wildfire-plan.json', wildfirePlan],
   ])('%s is a valid document', (_name, file) => {
     expect(() => load(file)).not.toThrow();
   });

@@ -1,0 +1,609 @@
+{
+  "schemaVersion": 1,
+  "id": "wildfire-plan",
+  "revision": 0,
+  "nodes": [
+    {
+      "id": "objective",
+      "type": "input",
+      "label": "Project objective",
+      "description": "Train and evaluate YOLOv8n for satellite active-fire detection, compare accuracy and speed with a 2D U-Net baseline, and build a prototype firefighters can evaluate.",
+      "position": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "note-labels",
+      "type": "note",
+      "label": "Boxes vs pixel labels",
+      "description": "TS-SatFire active-fire labels are pixel-level; YOLOv8n predicts boxes. A bounding-box F1 can't be compared directly with a published segmentation F1. Settings are starting points to validate experimentally.",
+      "position": {
+        "x": -380,
+        "y": 0
+      },
+      "locked": true
+    },
+    {
+      "id": "p1-download",
+      "type": "process",
+      "label": "1 · Download & document dataset",
+      "description": "Official TS-SatFire release; record version, date, source. Raw GeoTIFFs in data/raw/, processed in data/processed/, YOLO-ready in data/yolo/. Read dataset_gen_afba.py.",
+      "position": {
+        "x": 0,
+        "y": 150
+      }
+    },
+    {
+      "id": "p1-scope",
+      "type": "decision",
+      "label": "Full benchmark or Western U.S. subset?",
+      "description": "Define the Western U.S. boundary first. The official AF test set spans several continents, so a subset is a separate experiment.",
+      "position": {
+        "x": 0,
+        "y": 300
+      }
+    },
+    {
+      "id": "p1-official",
+      "type": "process",
+      "label": "Keep official splits",
+      "description": "Preserve the official train/validation/test assignments to reproduce the benchmark.",
+      "position": {
+        "x": -280,
+        "y": 450
+      }
+    },
+    {
+      "id": "p1-events",
+      "type": "process",
+      "label": "Split by wildfire event",
+      "description": "Keep every date and tile of an event in one split; check overlapping events for leakage. Report as a separate experiment.",
+      "position": {
+        "x": 280,
+        "y": 450
+      }
+    },
+    {
+      "id": "p1-manifest",
+      "type": "process",
+      "label": "Build manifest.csv",
+      "description": "event_id, acquisition_time, image/mask paths, split, bounds, CRS, size, resolution, bands, valid %, fire pixels. Assert no event in two splits; find missing pairs and duplicates.",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "p1-align",
+      "type": "process",
+      "label": "Inspect & align rasters",
+      "description": "rasterio: arrays, transforms, CRS, nodata. Masks match the image grid; nearest-neighbor for masks. Keep a valid-data mask: missing is not non-fire.",
+      "position": {
+        "x": 0,
+        "y": 750
+      }
+    },
+    {
+      "id": "p1-bands",
+      "type": "process",
+      "label": "Prepare 3-band spectral input",
+      "description": "Audit bands; prefer thermal/fire-sensitive bands over RGB. Record in preprocessing.yaml. Normalize with training stats only; no per-image stretching; document any 8-bit export.",
+      "position": {
+        "x": 0,
+        "y": 900
+      }
+    },
+    {
+      "id": "p1-boxes",
+      "type": "process",
+      "label": "AF masks → YOLO boxes",
+      "description": "scipy.ndimage.label, 8-connectivity, one box per component, keep small fires. Class 0 = active_fire, normalized YOLO format.",
+      "position": {
+        "x": 0,
+        "y": 1050
+      }
+    },
+    {
+      "id": "p1-large",
+      "type": "decision",
+      "label": "Scenes too large?",
+      "description": "Inspect source dimensions before choosing a tile size.",
+      "position": {
+        "x": 0,
+        "y": 1200
+      }
+    },
+    {
+      "id": "p1-tile",
+      "type": "process",
+      "label": "Tile 640×640, ~20% overlap",
+      "description": "Record offsets/transforms, clip and flag truncated boxes, keep non-fire tiles and full val/test distributions.",
+      "position": {
+        "x": 300,
+        "y": 1350
+      }
+    },
+    {
+      "id": "p1-qc",
+      "type": "decision",
+      "label": "Labels aligned? (50+ overlays)",
+      "description": "Check swapped coordinates, misalignment, missing channels, normalization. Per-split counts, fire prevalence, box sizes, empty images.",
+      "position": {
+        "x": 0,
+        "y": 1500
+      }
+    },
+    {
+      "id": "p2-env",
+      "type": "process",
+      "label": "2 · Reproducible environment",
+      "description": "PyTorch + Ultralytics, rasterio/NumPy/SciPy/pandas, Matplotlib/Seaborn. Pin versions; record Python, CUDA, driver, OS; verify GPU.",
+      "position": {
+        "x": 0,
+        "y": 1650
+      }
+    },
+    {
+      "id": "p2-modules",
+      "type": "process",
+      "label": "Modules & shared model interface",
+      "description": "configs/, src/wildfire/{data,models,train,evaluate,benchmark,infer,visualize}, app/, tests/, runs/. load_model / preprocess / predict / postprocess adapters.",
+      "position": {
+        "x": 0,
+        "y": 1800
+      }
+    },
+    {
+      "id": "p2-yolo",
+      "type": "process",
+      "label": "YOLOv8n config & augmentation",
+      "description": "yolov8n.pt, 1 class, imgsz 640, epochs 100, batch 8, patience 20, explicit optimizer/LR, seeds, AMP. Flips + small translation; no HSV, mosaic or mixup.",
+      "position": {
+        "x": 0,
+        "y": 1950
+      }
+    },
+    {
+      "id": "p2-smoke",
+      "type": "decision",
+      "label": "Smoke test passes?",
+      "description": "Short run on a subset: loading, loss, checkpoints, inference. Can it overfit a few examples?",
+      "position": {
+        "x": 0,
+        "y": 2100
+      }
+    },
+    {
+      "id": "p2-unet",
+      "type": "process",
+      "label": "U-Net baseline (3 seeds)",
+      "description": "Official implementation where feasible; same channels, splits and coverage as YOLOv8n; seeds 0, 1, 2.",
+      "position": {
+        "x": 0,
+        "y": 2250
+      }
+    },
+    {
+      "id": "p3-eval",
+      "type": "process",
+      "label": "3 · Evaluate: object + pixel tracks",
+      "description": "Object: boxes vs mask-derived boxes, IoU 0.50, P/R/F1, AP50, mAP50-95. Pixel: rasterized boxes (box-derived coverage) and U-Net masks on valid pixels, pooled and per event.",
+      "position": {
+        "x": 0,
+        "y": 2400
+      }
+    },
+    {
+      "id": "p3-speed",
+      "type": "process",
+      "label": "Benchmark latency & memory",
+      "description": "Same hardware, size, precision; batch 1; ~30 warm-up and 200+ timed passes with CUDA sync. Median and p95, throughput, peak memory; forward vs full vs whole-scene.",
+      "position": {
+        "x": 0,
+        "y": 2550
+      }
+    },
+    {
+      "id": "p3-figures",
+      "type": "process",
+      "label": "Figures & uncertainty",
+      "description": "Loss/F1 curves, PR, F1 vs threshold, per-event F1, recall by size, accuracy vs latency, examples. Seed mean ± SD and event-level bootstrap CIs.",
+      "position": {
+        "x": 0,
+        "y": 2700
+      }
+    },
+    {
+      "id": "note-test",
+      "type": "note",
+      "label": "Test set stays locked",
+      "description": "Build evaluation tools on validation data; run the final test evaluation only after tuning is complete.",
+      "position": {
+        "x": 380,
+        "y": 2550
+      }
+    },
+    {
+      "id": "p4-tune",
+      "type": "process",
+      "label": "4 · Bounded tuning (12–20 runs)",
+      "description": "Freeze baseline; change one factor at a time: LR 1e-4/3e-4/1e-3, size 320/640, band combos, augmentation, negatives, pretraining. Multispectral is a separate experiment. Tune conf and NMS on validation.",
+      "position": {
+        "x": 0,
+        "y": 2850
+      }
+    },
+    {
+      "id": "p4-select",
+      "type": "decision",
+      "label": "Meets validation criterion?",
+      "description": "Predefined selection criterion; if recall is prioritized, fix a precision constraint first. Structured error analysis on failures.",
+      "position": {
+        "x": 0,
+        "y": 3000
+      }
+    },
+    {
+      "id": "p4-final",
+      "type": "process",
+      "label": "Locked test evaluation",
+      "description": "Best config over 3 seeds; run the test set once with model and thresholds frozen. Document the accuracy–speed tradeoff.",
+      "position": {
+        "x": 0,
+        "y": 3150
+      }
+    },
+    {
+      "id": "p5-package",
+      "type": "process",
+      "label": "5 · Package inference + CLI",
+      "description": "pyproject.toml, separate inference deps, bundled checkpoint, channel spec, normalization, version. CLI: predict, evaluate, benchmark.",
+      "position": {
+        "x": 0,
+        "y": 3300
+      }
+    },
+    {
+      "id": "p5-ui",
+      "type": "process",
+      "label": "Streamlit prototype",
+      "description": "GeoTIFF upload + demo scene, input validation, overlays, threshold slider, timing, model version. GeoJSON/CSV/image export. Visible limitations: research prototype, scores are not probabilities.",
+      "position": {
+        "x": 0,
+        "y": 3450
+      }
+    },
+    {
+      "id": "p5-verify",
+      "type": "decision",
+      "label": "App passes checks?",
+      "description": "No-fire scenes, many detections, missing bands, nodata-heavy and malformed files; CLI and UI give the same results; clean install.",
+      "position": {
+        "x": 0,
+        "y": 3600
+      }
+    },
+    {
+      "id": "p6-survey",
+      "type": "process",
+      "label": "6 · Survey 10–15 fire stations",
+      "description": "Usability and interpretability, kept separate from accuracy. Standard demo (hit, miss, false positive), 5–8 minute questionnaire, optional tasks. Check school research rules.",
+      "position": {
+        "x": 0,
+        "y": 3750
+      }
+    },
+    {
+      "id": "p6-analyze",
+      "type": "process",
+      "label": "Analyze feedback",
+      "description": "Counts and rating distributions, medians and ranges, themed open answers; anonymized summary and prioritized change list.",
+      "position": {
+        "x": 0,
+        "y": 3900
+      }
+    },
+    {
+      "id": "p7-changes",
+      "type": "decision",
+      "label": "What needs changing?",
+      "description": "Log problem, evidence, change, priority, acceptance criterion. Prioritize misreadings of location, timing and confidence.",
+      "position": {
+        "x": 0,
+        "y": 4050
+      }
+    },
+    {
+      "id": "p7-ui",
+      "type": "process",
+      "label": "Revise interface",
+      "description": "Timestamps, legends, contrast, labels, error messages, simpler controls, exports. Repeat the usability tasks.",
+      "position": {
+        "x": -300,
+        "y": 4200
+      }
+    },
+    {
+      "id": "p7-model",
+      "type": "process",
+      "label": "Revise model (with evidence)",
+      "description": "Small-fire misses, background false positives, latency profiling, ONNX agreement. Tune on train/val only; old test results become exploratory.",
+      "position": {
+        "x": 300,
+        "y": 4200
+      }
+    },
+    {
+      "id": "p7-regress",
+      "type": "decision",
+      "label": "Regression checks pass?",
+      "description": "Coordinates, preprocessing, accuracy, latency, memory, exports, clean install. Record tradeoffs.",
+      "position": {
+        "x": 0,
+        "y": 4350
+      }
+    },
+    {
+      "id": "release",
+      "type": "output",
+      "label": "Final release & deliverables",
+      "description": "Versioned package, checkpoint, preprocessing config and manifest; install docs, examples, model card, final graphs, metric tables, feedback summary.",
+      "position": {
+        "x": 0,
+        "y": 4500
+      }
+    },
+    {
+      "id": "note-refs",
+      "type": "note",
+      "label": "References",
+      "description": "TS-SatFire paper: nature.com/articles/s41597-025-06271-3 · Repo: github.com/zhaoyutim/TS-SatFire · Dataset: kaggle.com/datasets/z789456sx/ts-satfire · Ultralytics detect format and cfg docs.",
+      "position": {
+        "x": -380,
+        "y": 4500
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "objective--p1-download",
+      "source": "objective",
+      "target": "p1-download"
+    },
+    {
+      "id": "p1-download--p1-scope",
+      "source": "p1-download",
+      "target": "p1-scope"
+    },
+    {
+      "id": "p1-scope--p1-official",
+      "source": "p1-scope",
+      "target": "p1-official",
+      "sourceHandle": "left",
+      "label": "Benchmark"
+    },
+    {
+      "id": "p1-scope--p1-events",
+      "source": "p1-scope",
+      "target": "p1-events",
+      "sourceHandle": "right",
+      "label": "Western U.S."
+    },
+    {
+      "id": "p1-official--p1-manifest",
+      "source": "p1-official",
+      "target": "p1-manifest"
+    },
+    {
+      "id": "p1-events--p1-manifest",
+      "source": "p1-events",
+      "target": "p1-manifest"
+    },
+    {
+      "id": "p1-manifest--p1-align",
+      "source": "p1-manifest",
+      "target": "p1-align"
+    },
+    {
+      "id": "p1-align--p1-bands",
+      "source": "p1-align",
+      "target": "p1-bands"
+    },
+    {
+      "id": "p1-bands--p1-boxes",
+      "source": "p1-bands",
+      "target": "p1-boxes"
+    },
+    {
+      "id": "p1-boxes--p1-large",
+      "source": "p1-boxes",
+      "target": "p1-large"
+    },
+    {
+      "id": "p1-large--p1-tile",
+      "source": "p1-large",
+      "target": "p1-tile",
+      "sourceHandle": "right",
+      "label": "Yes"
+    },
+    {
+      "id": "p1-large--p1-qc",
+      "source": "p1-large",
+      "target": "p1-qc",
+      "sourceHandle": "bottom",
+      "label": "No"
+    },
+    {
+      "id": "p1-tile--p1-qc",
+      "source": "p1-tile",
+      "target": "p1-qc"
+    },
+    {
+      "id": "p1-qc--p1-align",
+      "source": "p1-qc",
+      "target": "p1-align",
+      "sourceHandle": "left",
+      "label": "No"
+    },
+    {
+      "id": "p1-qc--p2-env",
+      "source": "p1-qc",
+      "target": "p2-env",
+      "sourceHandle": "bottom",
+      "label": "Yes"
+    },
+    {
+      "id": "p2-env--p2-modules",
+      "source": "p2-env",
+      "target": "p2-modules"
+    },
+    {
+      "id": "p2-modules--p2-yolo",
+      "source": "p2-modules",
+      "target": "p2-yolo"
+    },
+    {
+      "id": "p2-yolo--p2-smoke",
+      "source": "p2-yolo",
+      "target": "p2-smoke"
+    },
+    {
+      "id": "p2-smoke--p2-yolo",
+      "source": "p2-smoke",
+      "target": "p2-yolo",
+      "sourceHandle": "left",
+      "label": "No"
+    },
+    {
+      "id": "p2-smoke--p2-unet",
+      "source": "p2-smoke",
+      "target": "p2-unet",
+      "sourceHandle": "bottom",
+      "label": "Yes"
+    },
+    {
+      "id": "p2-unet--p3-eval",
+      "source": "p2-unet",
+      "target": "p3-eval"
+    },
+    {
+      "id": "p3-eval--p3-speed",
+      "source": "p3-eval",
+      "target": "p3-speed"
+    },
+    {
+      "id": "p3-speed--p3-figures",
+      "source": "p3-speed",
+      "target": "p3-figures"
+    },
+    {
+      "id": "p3-figures--p4-tune",
+      "source": "p3-figures",
+      "target": "p4-tune"
+    },
+    {
+      "id": "p4-tune--p4-select",
+      "source": "p4-tune",
+      "target": "p4-select"
+    },
+    {
+      "id": "p4-select--p4-tune",
+      "source": "p4-select",
+      "target": "p4-tune",
+      "sourceHandle": "left",
+      "label": "No"
+    },
+    {
+      "id": "p4-select--p4-final",
+      "source": "p4-select",
+      "target": "p4-final",
+      "sourceHandle": "bottom",
+      "label": "Yes"
+    },
+    {
+      "id": "p4-final--p5-package",
+      "source": "p4-final",
+      "target": "p5-package"
+    },
+    {
+      "id": "p5-package--p5-ui",
+      "source": "p5-package",
+      "target": "p5-ui"
+    },
+    {
+      "id": "p5-ui--p5-verify",
+      "source": "p5-ui",
+      "target": "p5-verify"
+    },
+    {
+      "id": "p5-verify--p5-ui",
+      "source": "p5-verify",
+      "target": "p5-ui",
+      "sourceHandle": "left",
+      "label": "No"
+    },
+    {
+      "id": "p5-verify--p6-survey",
+      "source": "p5-verify",
+      "target": "p6-survey",
+      "sourceHandle": "bottom",
+      "label": "Yes"
+    },
+    {
+      "id": "p6-survey--p6-analyze",
+      "source": "p6-survey",
+      "target": "p6-analyze"
+    },
+    {
+      "id": "p6-analyze--p7-changes",
+      "source": "p6-analyze",
+      "target": "p7-changes"
+    },
+    {
+      "id": "p7-changes--p7-ui",
+      "source": "p7-changes",
+      "target": "p7-ui",
+      "sourceHandle": "left",
+      "label": "Interface"
+    },
+    {
+      "id": "p7-changes--p7-model",
+      "source": "p7-changes",
+      "target": "p7-model",
+      "sourceHandle": "right",
+      "label": "Model"
+    },
+    {
+      "id": "p7-changes--p7-regress",
+      "source": "p7-changes",
+      "target": "p7-regress",
+      "sourceHandle": "bottom",
+      "label": "Nothing"
+    },
+    {
+      "id": "p7-ui--p7-regress",
+      "source": "p7-ui",
+      "target": "p7-regress"
+    },
+    {
+      "id": "p7-model--p7-regress",
+      "source": "p7-model",
+      "target": "p7-regress"
+    },
+    {
+      "id": "p7-regress--p7-changes",
+      "source": "p7-regress",
+      "target": "p7-changes",
+      "sourceHandle": "left",
+      "label": "No"
+    },
+    {
+      "id": "p7-regress--release",
+      "source": "p7-regress",
+      "target": "release",
+      "sourceHandle": "bottom",
+      "label": "Yes"
+    }
+  ]
+}

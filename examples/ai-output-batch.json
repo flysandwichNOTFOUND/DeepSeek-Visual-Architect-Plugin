@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "proposal-bf2ca479",
+  "createdAt": "2026-11-09T17:29:06+00:00",
+  "summary": "Add an error path for invalid input",
+  "kind": "batch",
+  "batch": {
+    "id": "batch-266f6a64",
+    "baseRevision": 0,
+    "operations": [
+      {
+        "type": "add_node",
+        "node": {
+          "id": "error-691cc65e",
+          "type": "output",
+          "label": "Return error",
+          "description": "Tells the user what was wrong with the request.",
+          "position": {
+            "x": 260,
+            "y": 300
+          },
+          "origin": "ai",
+          "sourceMessageIds": [
+            "mock-msg-1"
+          ]
+        }
+      },
+      {
+        "type": "add_edge",
+        "edge": {
+          "id": "edge-f79cf518",
+          "source": "valid",
+          "sourceHandle": "right",
+          "target": "error-691cc65e",
+          "label": "No",
+          "origin": "ai",
+          "sourceMessageIds": [
+            "mock-msg-1"
+          ]
+        }
+      },
+      {
+        "type": "update_node",
+        "id": "handle",
+        "patch": {
+          "description": "Runs only for valid requests.",
+          "sourceMessageIds": [
+            "mock-msg-1"
+          ]
+        }
+      }
+    ]
+  }
+}

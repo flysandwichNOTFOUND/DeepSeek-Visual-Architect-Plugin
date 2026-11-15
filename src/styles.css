@@ -1,22 +1,81 @@
+/*
+ * Design tokens. Every colour in the app comes from here.
+ * Default palette: warm neutrals with a terracotta accent (Claude Code–style).
+ * Black & white palette: :root[data-palette='mono'] (sidebar switch).
+ * Light / dark follows the system via light-dark().
+ */
 :root {
-  font-family: system-ui, sans-serif;
   color-scheme: light dark;
-  --panel-bg: light-dark(#f6f6f7, #18181b);
-  --border: light-dark(#d4d4d8, #3f3f46);
-  --muted: light-dark(#52525b, #a1a1aa);
-  --accent: #2563eb;
-  --danger: #dc2626;
-  /* PCB traces: copper, one consistent width. */
-  --trace: light-dark(#b0652a, #d08a48);
-  --trace-active: light-dark(#e07b1f, #ffb35c);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Surfaces */
+  --canvas: light-dark(#faf9f5, #262624);
+  --panel: light-dark(#f3f1ea, #1f1e1d);
+  --surface: light-dark(#ffffff, #30302e);
+  --line: light-dark(#e3e0d6, #3d3c38);
+  --line-strong: light-dark(#cfcbbf, #57554f);
+  --grid-dot: light-dark(#d9d5c9, #45443f);
+
+  /* Text */
+  --text: light-dark(#29261b, #ece9e1);
+  --muted: light-dark(#76736a, #a19e95);
+
+  /* Actions and status */
+  --accent: light-dark(#c96442, #d97757);
+  --accent-hover: light-dark(#b5583a, #e28768);
+  --on-accent: #ffffff;
+  --danger: light-dark(#b8493b, #e07b6d);
+  --ok: light-dark(#5b7d4f, #93b48c);
+  --warn: light-dark(#94661c, #d9b46c);
+
+  /* PCB traces: one consistent width. */
+  --trace: light-dark(#b4805a, #b98a63);
+  --trace-active: light-dark(#d97757, #f0a07f);
   --trace-width: 2.5px;
-  /* Nodes */
-  --node-bg: light-dark(#ffffff, #232326);
-  --node-text: light-dark(#18181b, #e4e4e7);
-  --node-border: light-dark(#a1a1aa, #52525b);
-  --kind-start: light-dark(#6b9a7a, #86b393);
-  --kind-end: light-dark(#a87878, #c29393);
-  --kind-decision: light-dark(#a8945c, #c4b07a);
+
+  /* Nodes: frame colour per type, and low-saturation type tags. */
+  --node-bg: var(--surface);
+  --node-text: var(--text);
+  --node-frame: var(--line-strong);
+  --frame-input: light-dark(#7c9a6f, #8fae83);
+  --frame-output: light-dark(#b07d72, #c99a8f);
+  --frame-decision: light-dark(#b59a63, #cbb07a);
+  --tag-text: #2a2722;
+  --tag-process: #b9bfc6;
+  --tag-decision: #d6c49e;
+  --tag-input: #b8c8ad;
+  --tag-output: #d4b5ac;
+  --tag-note: #c9bcc6;
+}
+
+/* Black & white: only black, white and grays. */
+:root[data-palette='mono'] {
+  --canvas: light-dark(#ffffff, #121212);
+  --panel: light-dark(#f4f4f4, #0a0a0a);
+  --surface: light-dark(#ffffff, #1c1c1c);
+  --line: light-dark(#e2e2e2, #2e2e2e);
+  --line-strong: light-dark(#b5b5b5, #555555);
+  --grid-dot: light-dark(#d4d4d4, #333333);
+  --text: light-dark(#111111, #f0f0f0);
+  --muted: light-dark(#6b6b6b, #9a9a9a);
+  --accent: light-dark(#1a1a1a, #f0f0f0);
+  --accent-hover: light-dark(#3a3a3a, #d0d0d0);
+  --on-accent: light-dark(#ffffff, #111111);
+  --danger: light-dark(#1a1a1a, #f0f0f0);
+  --ok: var(--muted);
+  --warn: var(--text);
+  --trace: light-dark(#8a8a8a, #7a7a7a);
+  --trace-active: light-dark(#111111, #ffffff);
+  --frame-input: light-dark(#5c5c5c, #a8a8a8);
+  --frame-output: light-dark(#5c5c5c, #a8a8a8);
+  --frame-decision: light-dark(#2b2b2b, #d6d6d6);
+  --tag-text: #111111;
+  --tag-process: #d6d6d6;
+  --tag-decision: #bdbdbd;
+  --tag-input: #e6e6e6;
+  --tag-output: #c9c9c9;
+  --tag-note: #ededed;
 }
 
 * {
@@ -26,11 +85,13 @@
 body {
   margin: 0;
   min-width: 320px;
+  color: var(--text);
+  background: var(--canvas);
 }
 
 .app {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 280px 1fr;
   height: 100dvh;
 }
 
@@ -39,30 +100,46 @@ body {
   min-width: 0;
 }
 
-/* Sidebar */
+/* ---------------------------------------------------------------------------
+ * Sidebar
+ * ------------------------------------------------------------------------- */
 
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 16px;
+  gap: 18px;
+  padding: 14px 14px 20px;
   overflow-y: auto;
-  background: var(--panel-bg);
-  border-right: 1px solid var(--border);
-  font-size: 14px;
+  font-size: 13px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+.sidebar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
 
 .sidebar h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sidebar__revision {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
 }
 
 .sidebar h2 {
   margin: 0;
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--muted);
 }
 
@@ -89,43 +166,285 @@ body {
 
 .sidebar input,
 .sidebar select,
-.sidebar button {
-  font: inherit;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.sidebar input,
-.sidebar select {
+.sidebar textarea {
   width: 100%;
   min-width: 0;
+  padding: 7px 9px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline: none;
+  transition: border-color 0.12s, box-shadow 0.12s;
 }
 
-.sidebar button {
-  cursor: pointer;
-  color: white;
-  background: var(--accent);
+.sidebar textarea {
+  resize: vertical;
+}
+
+.sidebar input:focus,
+.sidebar select:focus,
+.sidebar textarea:focus {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
-.sidebar button.danger {
-  background: var(--danger);
-  border-color: var(--danger);
+.sidebar input::placeholder,
+.sidebar textarea::placeholder {
+  color: var(--muted);
+}
+
+/* Buttons: filled accent by default; .secondary is outlined, .danger is red. */
+.sidebar button,
+.sidebar .file-button {
+  padding: 7px 10px;
+  font: inherit;
+  font-weight: 500;
+  text-align: center;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.sidebar button:hover:not(:disabled),
+.sidebar .file-button:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .sidebar button:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: 0.4;
+}
+
+.sidebar button.secondary {
+  color: var(--text);
+  background: transparent;
+  border-color: var(--line-strong);
+}
+
+.sidebar button.secondary:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+.sidebar button.danger {
+  color: var(--danger);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+.sidebar button.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-color: var(--danger);
+}
+
+.sidebar button.link-button {
+  align-self: flex-start;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: none;
+  border: none;
+}
+
+.sidebar button.link-button:hover:not(:disabled) {
+  color: var(--text);
+  background: none;
+}
+
+.sidebar :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .sidebar .hint {
   margin: 0;
   font-size: 12px;
+  line-height: 1.45;
   color: var(--muted);
 }
 
-/* PCB traces (routing rules: src/graph/pcbRouting.ts) */
+.sidebar code {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.sidebar label.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.sidebar label.checkbox input {
+  width: auto;
+  accent-color: var(--accent);
+  box-shadow: none;
+}
+
+/* File pickers look like buttons; the real input covers them invisibly. */
+.sidebar .file-button {
+  position: relative;
+  display: block;
+  font-size: 13px;
+}
+
+.sidebar .file-button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sidebar .file-button:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Status messages */
+
+.sidebar .status-ok {
+  color: var(--ok);
+}
+
+.sidebar .status-warn {
+  color: var(--warn);
+}
+
+.sidebar .status-error {
+  padding: 9px 10px;
+  font-size: 12px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  border-radius: 8px;
+}
+
+.sidebar .status-error ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+}
+
+/* Black & white switch */
+
+.sidebar button.switch {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  background: none;
+  border: none;
+}
+
+.sidebar button.switch:hover:not(:disabled) {
+  color: var(--text);
+  background: none;
+}
+
+.switch__track {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  background: var(--line-strong);
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+
+.switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s;
+}
+
+.switch[aria-checked='true'] .switch__track {
+  background: var(--accent);
+}
+
+.switch[aria-checked='true'] .switch__thumb {
+  transform: translateX(12px);
+}
+
+/* AI proposals (src/AiPanel.tsx) */
+
+.sidebar .proposal {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+}
+
+.sidebar .proposal__ops {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sidebar .proposal__problems {
+  margin: 0;
+  padding-left: 22px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Canvas chrome (React Flow controls and attribution)
+ * ------------------------------------------------------------------------- */
+
+.react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+.react-flow__controls-button {
+  color: var(--text);
+  fill: var(--text);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.react-flow__controls-button:hover {
+  background: var(--panel);
+}
+
+.react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+.react-flow__attribution {
+  background: transparent;
+}
+
+.react-flow__attribution a {
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------------------
+ * PCB traces (routing rules: src/graph/pcbRouting.ts)
+ * ------------------------------------------------------------------------- */
 
 .react-flow__edge-path.pcb-trace,
 .pcb-trace {
@@ -142,14 +461,29 @@ body {
 }
 
 /* Flow particles: show which way the workflow runs along each trace. */
-
 .pcb-particle {
   fill: var(--trace-active);
   filter: drop-shadow(0 0 3px var(--trace-active));
   pointer-events: none;
 }
 
-/* Flowchart nodes (src/FlowNodeView.tsx) */
+/* Edge labels ("Yes", "Failure") centred on a trace. */
+.pcb-edge-label {
+  position: absolute;
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--trace);
+  border-radius: 4px;
+  pointer-events: all;
+}
+
+/* ---------------------------------------------------------------------------
+ * Nodes (src/FlowNodeView.tsx)
+ * ------------------------------------------------------------------------- */
 
 .react-flow__node-default {
   /* Drop React Flow's default box; our node draws its own. */
@@ -160,10 +494,10 @@ body {
 }
 
 .flow-node {
-  /* Size of each 45° corner cut, and border thickness. */
+  /* Size of each 45° corner cut, and frame thickness. */
   --corner: 3px;
-  --border: 1.5px;
-  --frame-color: var(--node-border);
+  --frame-width: 1.5px;
+  --frame-color: var(--node-frame);
 
   position: relative;
   display: flex;
@@ -193,9 +527,9 @@ body {
 }
 
 .flow-node__fill {
-  /* Slightly smaller cut keeps the border the same thickness on the diagonals. */
-  --c: calc(var(--corner) - var(--border) * 0.414);
-  inset: var(--border);
+  /* Slightly smaller cut keeps the frame the same thickness on the diagonals. */
+  --c: calc(var(--corner) - var(--frame-width) * 0.414);
+  inset: var(--frame-width);
   background: var(--node-bg);
 }
 
@@ -204,15 +538,15 @@ body {
 }
 
 /* Frame colour per node type. */
-.flow-node--input    { --frame-color: var(--kind-start); }
-.flow-node--output   { --frame-color: var(--kind-end); }
-.flow-node--decision { --frame-color: var(--kind-decision); }
-.flow-node--note     { --frame-color: var(--node-border); color: var(--muted); }
+.flow-node--input    { --frame-color: var(--frame-input); }
+.flow-node--output   { --frame-color: var(--frame-output); }
+.flow-node--decision { --frame-color: var(--frame-decision); }
+.flow-node--note     { --frame-color: var(--node-frame); color: var(--muted); }
 .flow-node.is-selected { --frame-color: var(--trace-active); }
 
 .flow-node--decision .flow-node__label::before {
   content: '◆ ';
-  color: var(--kind-decision);
+  color: var(--frame-decision);
 }
 
 .flow-node--note .flow-node__label {
@@ -223,6 +557,12 @@ body {
 .flow-node__label {
   font-weight: 500;
   text-align: center;
+}
+
+/* Connection dots */
+.flow-node .react-flow__handle {
+  background: var(--surface);
+  border: 1.5px solid var(--line-strong);
 }
 
 /* AI / lock badges in the top-right corner. */
@@ -242,7 +582,7 @@ body {
   font-weight: 700;
   line-height: 11px;
   letter-spacing: 0.04em;
-  color: var(--node-bg);
+  color: var(--surface);
   background: var(--muted);
   border-radius: 2px;
 }
@@ -260,116 +600,13 @@ body {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #1f2328;
+  color: var(--tag-text);
   background: var(--tag-color);
   clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
 }
 
-/* Low-saturation tag colours. */
-.type-tag--process  { --tag-color: #9aaabd; }
-.type-tag--decision { --tag-color: #c4b394; }
-.type-tag--input    { --tag-color: #a3b59c; }
-.type-tag--output   { --tag-color: #c2a3a3; }
-.type-tag--note     { --tag-color: #b8a3b5; }
-
-/* Edge labels ("Yes", "Failure") centred on a trace. */
-.pcb-edge-label {
-  position: absolute;
-  padding: 0 5px;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 15px;
-  color: var(--node-text);
-  background: var(--node-bg);
-  border: 1px solid var(--trace);
-  border-radius: 3px;
-  pointer-events: all;
-}
-
-/* JSON import / export */
-
-.sidebar .file-button {
-  position: relative;
-  display: block;
-  padding: 6px 8px;
-  font-size: 14px;
-  text-align: center;
-  color: white;
-  background: var(--accent);
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.sidebar .file-button input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.sidebar .file-button:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.sidebar .status-ok {
-  color: light-dark(#3f7a52, #86b393);
-}
-
-.sidebar .status-error {
-  padding: 8px;
-  font-size: 12px;
-  color: light-dark(#8a2c2c, #f0b4b4);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
-  border-radius: 6px;
-}
-
-.sidebar .status-error ul {
-  margin: 4px 0 0;
-  padding-left: 16px;
-}
-
-/* Sidebar extras */
-
-.sidebar__header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.sidebar textarea {
-  width: 100%;
-  min-width: 0;
-  padding: 6px 8px;
-  font: inherit;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  resize: vertical;
-}
-
-.sidebar label.checkbox {
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: inherit;
-}
-
-.sidebar label.checkbox input {
-  width: auto;
-}
-
-.sidebar code {
-  font-size: 11px;
-}
-
-.sidebar button.link-button {
-  padding: 0;
-  margin-top: 4px;
-  font-size: 12px;
-  color: inherit;
-  text-decoration: underline;
-  background: none;
-  border: none;
-}
+.type-tag--process  { --tag-color: var(--tag-process); }
+.type-tag--decision { --tag-color: var(--tag-decision); }
+.type-tag--input    { --tag-color: var(--tag-input); }
+.type-tag--output   { --tag-color: var(--tag-output); }
+.type-tag--note     { --tag-color: var(--tag-note); }

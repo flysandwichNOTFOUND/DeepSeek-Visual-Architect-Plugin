@@ -202,11 +202,11 @@ export function useGraphDocument(initial: GraphDocument) {
       },
 
       /** Applies a proposed batch as the AI would: locks and revision checks apply. */
-      applyAiBatch(batch: unknown, fileName: string) {
+      applyAiBatch(batch: unknown, name: string): boolean {
         const before = docRef.current.revision;
-        if (submit(batch, 'ai', `${fileName} was not applied`)) {
-          setFeedback({ kind: 'ok', message: `Applied ${fileName}: revision ${before} → ${before + 1}.` });
-        }
+        const ok = submit(batch, 'ai', `${name} was not applied`);
+        if (ok) setFeedback({ kind: 'ok', message: `Applied ${name}: revision ${before} → ${docRef.current.revision}.` });
+        return ok;
       },
 
       showError(title: string, issues: ValidationIssue[]) {

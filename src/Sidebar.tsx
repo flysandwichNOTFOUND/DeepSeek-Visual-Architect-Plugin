@@ -1,9 +1,11 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { AiPanel } from './AiPanel';
+import type { AiInbox } from './ai/useAiInbox';
 import { NODE_TYPE_LABELS, type FlowEdge, type FlowNode } from './graph/flowAdapter';
 import {
   formatIssues,
   NODE_TYPES,
-  validateGraph,
+  importGraphFile,
   type EdgePatch,
   type GraphDocument,
   type GraphEdge,
@@ -13,6 +15,7 @@ import {
   type Origin,
 } from './graph/index';
 import type { Feedback, useGraphDocument } from './graph/useGraphDocument';
+import { usePalette } from './ui/usePalette';
 
 type Actions = ReturnType<typeof useGraphDocument>['actions'];
 
@@ -22,10 +25,11 @@ type Props = {
   edges: FlowEdge[];
   feedback: Feedback;
   actions: Actions;
+  inbox: AiInbox;
 };
 
 /** Left panel: edit the graph by hand, or load / apply JSON files. */
-export function Sidebar({ doc, nodes, edges, feedback, actions }: Props) {
+export function Sidebar({ doc, nodes, edges, feedback, actions, inbox }: Props) {
   const selectedNodes = nodes.filter((n) => n.selected);
   const selectedEdges = edges.filter((e) => e.selected);
   const node = selectedNodes.length === 1 && selectedEdges.length === 0 ? selectedNodes[0]!.data.node : undefined;
@@ -34,13 +38,18 @@ export function Sidebar({ doc, nodes, edges, feedback, actions }: Props) {
   return (
     <aside className="sidebar" aria-label="Graph editor">
       <header className="sidebar__header">
-        <h1>Graph editor</h1>
-        <span className="hint" title="Goes up by one for every committed change">
-          Revision {doc.revision}
-        </span>
+        <div>
+          <h1>Graph editor</h1>
+          <span className="sidebar__revision" title="Goes up by one for every committed change">
+            revision {doc.revision}
+          </span>
+        </div>
+        <PaletteSwitch />
       </header>
 
       <FeedbackBox feedback={feedback} onDismiss={actions.dismissFeedback} />
+
+      <AiPanel inbox={inbox} doc={doc} />
 
       <AddNodeForm onAdd={actions.addNode} />
 
@@ -69,6 +78,27 @@ export function Sidebar({ doc, nodes, edges, feedback, actions }: Props) {
 
       <JsonSection doc={doc} actions={actions} />
     </aside>
+  );
+}
+
+/** Switches the whole UI to black, white and grays. */
+function PaletteSwitch() {
+  const { palette, setPalette } = usePalette();
+  const mono = palette === 'mono';
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={mono}
+      className="switch"
+      title="Use only black, white and gray"
+      onClick={() => setPalette(mono ? 'color' : 'mono')}
+    >
+      <span className="switch__track" aria-hidden="true">
+        <span className="switch__thumb" />
+      </span>
+      Black &amp; white
+    </button>
   );
 }
 
@@ -217,13 +247,19 @@ function JsonSection({ doc, actions }: { doc: GraphDocument; actions: Actions })
   async function importDocument(event: ChangeEvent<HTMLInputElement>) {
     const file = await readJson(event);
     if (!file) return;
-    const result = validateGraph(file.data);
+    const result = importGraphFile(file.data, { id: file.name.replace(/\.json$/i, '') });
     if (!result.ok) {
       actions.showError(`${file.name} was not loaded`, result.issues);
       return;
     }
-    const { nodes, edges, revision } = result.value;
-    actions.loadDocument(result.value, `Loaded ${file.name}: ${nodes.length} nodes, ${edges.length} edges, revision ${revision}.`);
+    const { document, convertedFromOldFormat } = result.value;
+    const summary = `${document.nodes.length} nodes, ${document.edges.length} edges`;
+    actions.loadDocument(
+      document,
+      convertedFromOldFormat
+        ? `Converted ${file.name} from the old format (${summary}). Export it to save it in the new format.`
+        : `Loaded ${file.name}: ${summary}, revision ${document.revision}.`,
+    );
   }
 
   async function applyBatchFile(event: ChangeEvent<HTMLInputElement>) {
