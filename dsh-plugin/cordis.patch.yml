@@ -1,0 +1,9 @@
+# DSH Live Flowchart: adds one Host plugin. Override `config` in your profile's
+# cordis.patch.yml (id: dsh-live-flowchart), e.g. to set outputFile.
+- insert:
+    - id: dsh-live-flowchart
+      name: 'dsh-live-flowchart'
+      config:
+        maxInputChars: 20000
+        maxOutputTokens: 4000
+        timeoutMs: 120000

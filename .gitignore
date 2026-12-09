@@ -16,3 +16,13 @@ Thumbs.db
 # AI output written at runtime by the Python backend / tools/mock_ai.py
 public/ai-output/*.json
 public/ai-output/*.tmp
+# One folder per DSH workspace (proposals, status, the app's graph): conversation data.
+public/ai-output/*/
+
+# Watch cursor of tools/dsh_reader.py (session ids only)
+.dsh-reader-state.json
+.dsh-reader-state.tmp
+
+# Backend state: proposed graphs and last model reply (conversation-derived)
+.dsh-backend/
+__pycache__/

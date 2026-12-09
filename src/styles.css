@@ -460,11 +460,30 @@ body {
   stroke: var(--trace-active);
 }
 
-/* Flow particles: show which way the workflow runs along each trace. */
-.pcb-particle {
-  fill: var(--trace-active);
-  filter: drop-shadow(0 0 3px var(--trace-active));
+/* Flow glow: brighter sections slide along each trace, source to target.
+   Stacked faint dashes (PcbEdge.tsx) make the brightness rise and fall
+   smoothly. One period (140px, GLOW_PERIOD) per 2.3s: the same 60px/s on
+   every connection. */
+.pcb-glow {
   pointer-events: none;
+}
+
+.pcb-glow__layer {
+  fill: none;
+  stroke: var(--trace-active);
+  stroke-width: var(--trace-width);
+  stroke-linecap: butt;
+  stroke-opacity: 0.2;
+  animation: pcb-glow-flow 2.333s linear infinite;
+}
+
+@keyframes pcb-glow-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -140px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcb-glow__layer { animation: none; }
 }
 
 /* Edge labels ("Yes", "Failure") centred on a trace. */
@@ -610,3 +629,239 @@ body {
 .type-tag--input    { --tag-color: var(--tag-input); }
 .type-tag--output   { --tag-color: var(--tag-output); }
 .type-tag--note     { --tag-color: var(--tag-note); }
+
+/* --- DSH plugin section ---------------------------------------------------- */
+
+.dsh {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+
+.dsh__sessions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.dsh__session {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: var(--surface);
+}
+
+.dsh__session--linked {
+  border-color: var(--accent);
+}
+
+.dsh__title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.dsh__title > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh__state {
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dsh__state--working { color: var(--warn); }
+.dsh__state--error { color: var(--danger); }
+.dsh__state--idle { color: var(--ok); }
+
+.dsh__error {
+  margin: 4px 0;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+/* --- Source messages (Selected panel) -------------------------------------- */
+
+.sources summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.sources ol {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.sources__item {
+  border-left: 3px solid var(--line-strong);
+  padding: 2px 0 2px 8px;
+  font-size: 0.9em;
+}
+
+.sources__item--user {
+  border-left-color: var(--accent);
+}
+
+.sources__who {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.sources__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Versions: git-like tree of the flowchart's history, newest at the top. */
+.versions__count {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.sidebar .versions__save {
+  grid-template-columns: 1fr auto;
+}
+
+.vtree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 360px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.sidebar button.vtree__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  padding: 0 8px 0 6px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.sidebar button.vtree__row:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border: 0;
+}
+
+.sidebar button.vtree__row--selected,
+.sidebar button.vtree__row--selected:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.vtree__graph {
+  flex: 0 0 var(--vtree-width);
+  overflow: visible;
+}
+
+.vtree__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.vtree__message {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.vtree__row--head .vtree__message {
+  font-weight: 600;
+}
+
+.vtree__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.vtree__kind {
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--tag-text);
+  background: var(--tag-process);
+}
+.vtree__kind--ai { background: var(--tag-note); }
+.vtree__kind--save { background: var(--tag-input); }
+.vtree__kind--import { background: var(--tag-decision); }
+.vtree__kind--start { background: var(--tag-output); }
+
+.vtree__stat {
+  display: inline-flex;
+  gap: 4px;
+  font-family: var(--mono);
+}
+.vtree__add { color: var(--ok); }
+.vtree__del { color: var(--danger); }
+
+.vtree__head {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.vtree__line {
+  fill: none;
+  stroke-width: 2;
+  stroke: var(--lane);
+}
+
+.vtree__dot {
+  fill: var(--lane);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.vtree__ring {
+  fill: none;
+  stroke: var(--lane);
+  stroke-width: 1.5;
+}
+
+.vtree__lane--0 { --lane: var(--accent); }
+.vtree__lane--1 { --lane: var(--ok); }
+.vtree__lane--2 { --lane: var(--frame-decision); }
+.vtree__lane--3 { --lane: var(--frame-output); }
+.vtree__lane--4 { --lane: var(--trace); }
+
+.vtree__details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.vtree__details p {
+  margin: 0;
+}

@@ -6,10 +6,13 @@ import { AI_OUTPUT_URL, readAiOutput } from './readAiOutput';
 const POLL_MS = 3000;
 /** Remembers the "Watch AI output" setting between visits. */
 const WATCH_SETTING_KEY = 'dsh-flowchart.watchAiOutput';
+/** Proposals already applied or dismissed, so a reload doesn't offer them again. */
+const HANDLED_KEY = 'dsh-flowchart.handledProposals';
+const MAX_HANDLED = 50;
 
 type Handlers = {
-  applyAiBatch: (batch: unknown, name: string) => boolean;
-  loadDocument: (doc: GraphDocument, message: string) => void;
+  applyAiBatch: (batch: unknown, name: string, sessionId?: string) => boolean;
+  loadDocument: (doc: GraphDocument, message: string, sessionId?: string | null) => void;
 };
 
 export type InboxProblem = { kind: 'invalid'; issues: ValidationIssue[] } | { kind: 'unreachable'; message: string };
@@ -20,14 +23,14 @@ export type InboxProblem = { kind: 'invalid'; issues: ValidationIssue[] } | { ki
  *
  * Watching on/off is an app setting (saved in this browser); it never changes
  * the graph itself. Each proposal is shown once: applied or dismissed ids are
- * remembered until the page reloads.
+ * remembered in this browser.
  */
 export function useAiInbox(doc: GraphDocument, handlers: Handlers, url: string = AI_OUTPUT_URL) {
   const [watching, setWatchingState] = useState(loadWatchSetting);
   const [proposal, setProposal] = useState<AiOutput | null>(null);
   const [problem, setProblem] = useState<InboxProblem | null>(null);
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
-  const handled = useRef(new Set<string>());
+  const handled = useRef(new Set<string>(loadHandled()));
   const checking = useRef(false);
 
   const checkNow = useCallback(async () => {
@@ -80,6 +83,7 @@ export function useAiInbox(doc: GraphDocument, handlers: Handlers, url: string =
 
   const finish = useCallback((id: string) => {
     handled.current.add(id);
+    saveHandled([...handled.current].slice(-MAX_HANDLED));
     setProposal(null);
   }, []);
 
@@ -88,12 +92,12 @@ export function useAiInbox(doc: GraphDocument, handlers: Handlers, url: string =
       if (!proposal) return;
       const label = proposal.summary ? `AI proposal "${proposal.summary}"` : `AI proposal ${proposal.id}`;
       if (proposal.kind === 'document') {
-        handlers.loadDocument(proposal.document, `Loaded ${label}.`);
+        handlers.loadDocument(proposal.document, `Loaded ${label}.`, proposal.sessionId ?? null);
         finish(proposal.id);
         return;
       }
       const batch = options.onCurrentRevision ? { ...proposal.batch, baseRevision: doc.revision } : proposal.batch;
-      if (handlers.applyAiBatch(batch, label)) finish(proposal.id);
+      if (handlers.applyAiBatch(batch, label, proposal.sessionId)) finish(proposal.id);
     },
     [proposal, doc.revision, handlers, finish],
   );
@@ -120,5 +124,22 @@ function saveWatchSetting(on: boolean) {
     window.localStorage.setItem(WATCH_SETTING_KEY, on ? 'on' : 'off');
   } catch {
     // Storage blocked (private window etc.): the setting just won't be remembered.
+  }
+}
+
+function loadHandled(): string[] {
+  try {
+    const ids: unknown = JSON.parse(window.localStorage.getItem(HANDLED_KEY) ?? '[]');
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHandled(ids: string[]) {
+  try {
+    window.localStorage.setItem(HANDLED_KEY, JSON.stringify(ids));
+  } catch {
+    // Storage blocked: proposals may be offered again after a reload.
   }
 }

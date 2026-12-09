@@ -25,6 +25,10 @@ interface AiOutputBase {
   createdAt?: string;
   /** One-line explanation shown to the user, e.g. "Added the restock loop". */
   summary?: string;
+  /** The DSH session it came from (set by the DSH plugin). */
+  sessionId?: string;
+  /** That session's title, for display. */
+  sessionTitle?: string;
 }
 
 export interface AiBatchOutput extends AiOutputBase {
@@ -44,6 +48,8 @@ const baseShape = {
   id: idSchema,
   createdAt: z.string().exactOptional(),
   summary: z.string().exactOptional(),
+  sessionId: z.string().min(1).exactOptional(),
+  sessionTitle: z.string().exactOptional(),
 };
 
 export const aiOutputSchema = z.discriminatedUnion('kind', [

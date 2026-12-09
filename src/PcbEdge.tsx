@@ -10,15 +10,26 @@ import {
 } from '@xyflow/react';
 import { getEdgePosition } from '@xyflow/system';
 import type { FlowEdge } from './graph/flowAdapter';
-import { pointAlong, routeTrace, toSvgPath, traceLength, type Pad, type Rect } from './graph/pcbRouting';
+import { pointAlong, routeTrace, toSvgPath, type Pad, type Rect } from './graph/pcbRouting';
 
 /** Detouring traces cycle through this many side-by-side lanes. */
 const LANE_COUNT = 4;
 
-/** Flow particles: one per this many pixels of trace, moving at this speed. */
-const PARTICLE_SPACING = 70;
-const PARTICLE_SPEED = 60; // px per second
-const MAX_PARTICLES = 8;
+/**
+ * Flow glow: a soft bright band every GLOW_PERIOD pixels of trace, GLOW_WIDTH
+ * long, built from GLOW_LAYERS faint dashes centred on the same spot. Where
+ * more of them overlap the line is brighter, so brightness rises and falls
+ * smoothly along the band. Sizes are in pixels along the line and the speed
+ * (in styles.css) is fixed, so every connection looks and moves the same.
+ */
+const GLOW_PERIOD = 140;
+const GLOW_WIDTH = 100;
+const GLOW_LAYERS = 8;
+const GLOW_DASHES = Array.from({ length: GLOW_LAYERS }, (_, i) => {
+  const dash = (GLOW_WIDTH * (i + 1)) / GLOW_LAYERS;
+  const before = (GLOW_WIDTH - dash) / 2;
+  return `0 ${before} ${dash} ${GLOW_PERIOD - before - dash}`;
+});
 
 /** Fallback size for nodes React Flow hasn't measured yet (its default node size). */
 const DEFAULT_SIZE = { width: 150, height: 40 };
@@ -72,7 +83,7 @@ export function PcbEdge(props: EdgeProps<FlowEdge>) {
   return (
     <>
       <BaseEdge id={id} path={path} className="pcb-trace" />
-      <FlowParticles path={path} length={traceLength(points)} />
+      <FlowGlow path={path} />
       {props.data?.edge.label && <TraceLabel text={props.data.edge.label} at={pointAlong(points, 0.5)} />}
     </>
   );
@@ -116,27 +127,14 @@ function samePair(edge: Edge, a: string, b: string): boolean {
 }
 
 /**
- * Dots that travel along the trace from source to target, showing which way
- * the workflow runs. Evenly spaced and all moving at the same speed, so long
- * and short traces look alike.
+ * Brighter sections that slide along the trace from source to target,
+ * showing which way the workflow runs (see GLOW_* above).
  */
-function FlowParticles({ path, length }: { path: string; length: number }) {
-  if (length === 0) return null;
-  const count = Math.min(MAX_PARTICLES, Math.max(1, Math.round(length / PARTICLE_SPACING)));
-  const duration = length / PARTICLE_SPEED;
-
+function FlowGlow({ path }: { path: string }) {
   return (
-    <g className="pcb-particles" aria-hidden="true">
-      {Array.from({ length: count }, (_, i) => (
-        <circle key={i} className="pcb-particle" r={3}>
-          <animateMotion
-            dur={`${duration}s`}
-            // A negative start time spreads the dots evenly along the trace.
-            begin={`${(-i * duration) / count}s`}
-            repeatCount="indefinite"
-            path={path}
-          />
-        </circle>
+    <g className="pcb-glow" aria-hidden="true">
+      {GLOW_DASHES.map((dasharray) => (
+        <path key={dasharray} className="pcb-glow__layer" d={path} strokeDasharray={dasharray} />
       ))}
     </g>
   );

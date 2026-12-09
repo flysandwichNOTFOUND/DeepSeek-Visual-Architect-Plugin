@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { AiPanel } from './AiPanel';
 import type { AiInbox } from './ai/useAiInbox';
+import type { DshBridge, DshMessage } from './ai/useDshBridge';
 import { NODE_TYPE_LABELS, type FlowEdge, type FlowNode } from './graph/flowAdapter';
 import {
   formatIssues,
@@ -15,9 +16,14 @@ import {
   type Origin,
 } from './graph/index';
 import type { Feedback, useGraphDocument } from './graph/useGraphDocument';
+import type { VersionHistory } from './graph/useVersionHistory';
 import { usePalette } from './ui/usePalette';
+import { VersionsPanel } from './VersionsPanel';
 
-type Actions = ReturnType<typeof useGraphDocument>['actions'];
+type Actions = ReturnType<typeof useGraphDocument>['actions'] & {
+  saveVersion: (message: string) => void;
+  checkoutVersion: (id: string) => void;
+};
 
 type Props = {
   doc: GraphDocument;
@@ -26,10 +32,12 @@ type Props = {
   feedback: Feedback;
   actions: Actions;
   inbox: AiInbox;
+  dsh: DshBridge;
+  history: VersionHistory;
 };
 
 /** Left panel: edit the graph by hand, or load / apply JSON files. */
-export function Sidebar({ doc, nodes, edges, feedback, actions, inbox }: Props) {
+export function Sidebar({ doc, nodes, edges, feedback, actions, inbox, dsh, history }: Props) {
   const selectedNodes = nodes.filter((n) => n.selected);
   const selectedEdges = edges.filter((e) => e.selected);
   const node = selectedNodes.length === 1 && selectedEdges.length === 0 ? selectedNodes[0]!.data.node : undefined;
@@ -49,14 +57,14 @@ export function Sidebar({ doc, nodes, edges, feedback, actions, inbox }: Props) 
 
       <FeedbackBox feedback={feedback} onDismiss={actions.dismissFeedback} />
 
-      <AiPanel inbox={inbox} doc={doc} />
+      <AiPanel inbox={inbox} doc={doc} dsh={dsh} onUnlink={actions.unlinkSession} />
 
       <AddNodeForm onAdd={actions.addNode} />
 
       <section>
         <h2>Selected</h2>
-        {node && <NodeEditor key={node.id} node={node} actions={actions} />}
-        {edge && <EdgeEditor key={edge.id} edge={edge} nodes={nodes} actions={actions} />}
+        {node && <NodeEditor key={node.id} node={node} actions={actions} sources={dsh.messages} />}
+        {edge && <EdgeEditor key={edge.id} edge={edge} nodes={nodes} actions={actions} sources={dsh.messages} />}
         {!node && !edge && (
           <p className="hint">
             {selectedNodes.length + selectedEdges.length > 1
@@ -75,6 +83,8 @@ export function Sidebar({ doc, nodes, edges, feedback, actions, inbox }: Props) 
       </section>
 
       <ConnectForm nodes={nodes} onConnect={actions.connect} />
+
+      <VersionsPanel doc={doc} history={history} onSave={actions.saveVersion} onCheckout={actions.checkoutVersion} />
 
       <JsonSection doc={doc} actions={actions} />
     </aside>
@@ -106,7 +116,11 @@ function PaletteSwitch() {
 // Editors
 // ---------------------------------------------------------------------------
 
-function NodeEditor({ node, actions }: { node: GraphNode; actions: Actions }) {
+type Sources = Record<string, DshMessage>;
+
+const SOURCE_LABELS: Record<DshMessage['role'], string> = { user: 'You', assistant: 'Assistant', subagent: 'Sub-agent report' };
+
+function NodeEditor({ node, actions, sources }: { node: GraphNode; actions: Actions; sources: Sources }) {
   const update = (patch: NodePatch) => actions.updateNode(node.id, patch);
 
   return (
@@ -133,12 +147,13 @@ function NodeEditor({ node, actions }: { node: GraphNode; actions: Actions }) {
         <PositionInput axis="y" value={node.position.y} onCommit={(y) => update({ position: { ...node.position, y } })} />
       </div>
       <LockToggle locked={node.locked} onChange={(locked) => update({ locked })} />
-      <Provenance origin={node.origin} messages={node.sourceMessageIds} id={node.id} />
+      <Provenance origin={node.origin} messages={node.sourceMessageIds} id={node.id} sources={sources} />
     </>
   );
 }
 
-function EdgeEditor({ edge, nodes, actions }: { edge: GraphEdge; nodes: FlowNode[]; actions: Actions }) {
+function EdgeEditor(props: { edge: GraphEdge; nodes: FlowNode[]; actions: Actions; sources: Sources }) {
+  const { edge, nodes, actions, sources } = props;
   const name = (id: string) => nodes.find((n) => n.id === id)?.data.node.label ?? id;
   const update = (patch: EdgePatch) => actions.updateEdge(edge.id, patch);
 
@@ -156,7 +171,7 @@ function EdgeEditor({ edge, nodes, actions }: { edge: GraphEdge; nodes: FlowNode
         />
       </label>
       <LockToggle locked={edge.locked} onChange={(locked) => update({ locked })} />
-      <Provenance origin={edge.origin} messages={edge.sourceMessageIds} id={edge.id} />
+      <Provenance origin={edge.origin} messages={edge.sourceMessageIds} id={edge.id} sources={sources} />
     </>
   );
 }
@@ -170,12 +185,43 @@ function LockToggle({ locked, onChange }: { locked: boolean; onChange: (locked: 
   );
 }
 
-function Provenance({ origin, messages, id }: { origin: Origin; messages: string[]; id: string }) {
+/** Who made it, and the conversation messages it came from (text from the DSH plugin). */
+function Provenance(props: { origin: Origin; messages: string[]; id: string; sources: Sources }) {
+  const { origin, messages, id, sources } = props;
+  const known = messages.filter((m) => sources[m]);
+  const unknown = messages.length - known.length;
   return (
-    <p className="hint">
-      ID <code>{id}</code> · created by {origin === 'ai' ? 'AI' : 'you'}
-      {messages.length > 0 && <> · from messages {messages.join(', ')}</>}
-    </p>
+    <>
+      <p className="hint">
+        ID <code>{id}</code> · created by {origin === 'ai' ? 'AI' : 'you'}
+      </p>
+      {messages.length > 0 && (
+        <details className="sources" open={known.length > 0 && known.length <= 4}>
+          <summary>
+            From {messages.length} conversation message{messages.length > 1 ? 's' : ''}
+          </summary>
+          <ol>
+            {known.map((m) => {
+              const source = sources[m]!;
+              return (
+                <li key={m} className={`sources__item sources__item--${source.role}`}>
+                  <span className="sources__who">
+                    {SOURCE_LABELS[source.role]} · turn {source.turn}
+                  </span>
+                  <span className="sources__text">{source.text}</span>
+                </li>
+              );
+            })}
+          </ol>
+          {unknown > 0 && (
+            <p className="hint">
+              {unknown} message{unknown > 1 ? 's' : ''} not available here (from a DSH run this browser didn't see):{' '}
+              {messages.filter((m) => !sources[m]).join(', ')}
+            </p>
+          )}
+        </details>
+      )}
+    </>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyEdgeChanges,
   applyNodeChanges,
@@ -19,6 +19,7 @@ import {
   type Origin,
   type ValidationIssue,
 } from './index';
+import { saveGraph } from './savedGraph';
 
 /** Gap below the lowest node where a new node is placed. */
 const NEW_NODE_GAP = 150;
@@ -35,15 +36,24 @@ export type Feedback =
  *
  * The canvas keeps only view state (selection, in-progress drags) and is
  * rebuilt from the document after each committed change.
+ *
+ * The document is saved in this browser after every change, together with the
+ * DSH session it follows (`linkedSessionId`): applying a proposal from a DSH
+ * session links the graph to it; importing a file unlinks it.
  */
-export function useGraphDocument(initial: GraphDocument) {
+export function useGraphDocument(initial: GraphDocument, initialLink: string | null = null, workspace: string | null = null) {
   const [doc, setDoc] = useState(initial);
+  const [linkedSessionId, setLinkedSessionId] = useState(initialLink);
   const docRef = useRef(initial);
   const [nodes, setNodes] = useState<FlowNode[]>(() => toFlowNodes(initial));
   const [edges, setEdges] = useState<FlowEdge[]>(() => toFlowEdges(initial));
   const [feedback, setFeedback] = useState<Feedback>({ kind: 'none' });
   // Bumped when a whole document is loaded, so the canvas can re-fit its view.
   const [loadCount, setLoadCount] = useState(0);
+
+  useEffect(() => {
+    saveGraph({ document: doc, linkedSessionId }, undefined, workspace);
+  }, [doc, linkedSessionId, workspace]);
 
   const show = useCallback((next: GraphDocument) => {
     docRef.current = next;
@@ -191,8 +201,9 @@ export function useGraphDocument(initial: GraphDocument) {
         );
       },
 
-      /** Replaces the whole document (already validated). */
-      loadDocument(next: GraphDocument, message: string) {
+      /** Replaces the whole document (already validated), following `sessionId` if given. */
+      loadDocument(next: GraphDocument, message: string, sessionId: string | null = null) {
+        setLinkedSessionId(sessionId);
         docRef.current = next;
         setDoc(next);
         setNodes(toFlowNodes(next));
@@ -202,9 +213,10 @@ export function useGraphDocument(initial: GraphDocument) {
       },
 
       /** Applies a proposed batch as the AI would: locks and revision checks apply. */
-      applyAiBatch(batch: unknown, name: string): boolean {
+      applyAiBatch(batch: unknown, name: string, sessionId?: string): boolean {
         const before = docRef.current.revision;
         const ok = submit(batch, 'ai', `${name} was not applied`);
+        if (ok && sessionId) setLinkedSessionId(sessionId);
         if (ok) setFeedback({ kind: 'ok', message: `Applied ${name}: revision ${before} → ${docRef.current.revision}.` });
         return ok;
       },
@@ -214,17 +226,25 @@ export function useGraphDocument(initial: GraphDocument) {
       },
 
       dismissFeedback: () => setFeedback({ kind: 'none' }),
+
+      /** Stop following a DSH session: its next proposal will be a whole new graph. */
+      unlinkSession: () => setLinkedSessionId(null),
     }),
     [commit, submit, onConnect, nodes, edges],
   );
 
+  /** The document as of now, also between renders (for version snapshots). */
+  const getDoc = useCallback(() => docRef.current, []);
+
   return {
     doc,
+    getDoc,
     nodes,
     edges,
     feedback,
     actions,
     loadCount,
+    linkedSessionId,
     flow: { nodes, edges, onNodesChange, onEdgesChange, onNodeDragStop, onConnect, onBeforeDelete },
   };
 }
